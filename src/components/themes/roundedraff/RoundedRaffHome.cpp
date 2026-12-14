@@ -19,7 +19,7 @@
 namespace {
 constexpr int kCalendarRadius = 16;
 constexpr int kCardRadius = 18;
-constexpr int kMenuRadius = 12;
+constexpr int kMenuRadius = 8;
 // CrossPoint font hierarchy: use UI_12 only for section headings.
 // Dense Home content uses SMALL_FONT_ID so every string can be measured
 // against its actual rendered width before drawing.
@@ -579,11 +579,12 @@ void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
 // RoundedRaff Home menu: six approved bitmap icons, icon-only.
 // These are deliberately independent of CrossPoint's stock icon assets.
 void drawHomeMenu(GfxRenderer& r, const HomeRenderContext& h) {
-  // Six compact square-ish buttons occupy the band above hardware hints.
+  // Six compact, near-square icon buttons matching the approved reference.
+  // Keep the frame tight around the 40px icon: approximately 71x70px on X4.
   constexpr int side = 12;
   constexpr int gap = 6;
   constexpr int top = 690;
-  constexpr int height = 70;
+  constexpr int buttonHeight = 70;
   const int count = std::max(1, h.menuCount);
   const int available = r.getScreenWidth() - side * 2;
   const int buttonW = std::max(1, (available - gap * (count - 1)) / count);
@@ -605,14 +606,14 @@ void drawHomeMenu(GfxRenderer& r, const HomeRenderContext& h) {
     const int bx = side + i * (buttonW + gap);
     const bool selected = h.selectorIndex == i;
 
-    r.fillRoundedRect(bx, top, buttonW, height, kMenuRadius, Color::White);
-    r.drawRoundedRect(bx, top, buttonW, height,
-                      selected ? 3 : 1, kMenuRadius, true);
+    r.fillRoundedRect(bx, top, buttonW, buttonHeight, kMenuRadius, Color::White);
+    r.drawRoundedRect(bx, top, buttonW, buttonHeight,
+                      selected ? 2 : 1, kMenuRadius, true);
 
     const uint8_t* icon = menuBitmap(h.rowIcon(i));
     if (icon) {
       const int iconX = bx + (buttonW - iconSize) / 2;
-      const int iconY = top + (height - iconSize) / 2;
+      const int iconY = top + (buttonHeight - iconSize) / 2;
       r.drawIcon(icon, iconX, iconY, iconSize);
     }
   }
