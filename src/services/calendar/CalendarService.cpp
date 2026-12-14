@@ -1,11 +1,15 @@
 #include "CalendarService.h"
 
 #include <ArduinoJson.h>
+#include <HalMemory.h>
 #include <HalStorage.h>
 #include <Logging.h>
+#include <WiFi.h>
 
 #include <cstring>
 #include <utility>
+
+#include "network/HttpDownloader.h"
 
 namespace {
 constexpr char MODULE[] = "CAL";
@@ -56,6 +60,50 @@ bool copyBoundedString(JsonVariantConst value, size_t maxLength, std::string& ou
 }  // namespace
 
 CalendarService::CalendarService() = default;
+
+bool CalendarService::refresh() {
+  if (WiFi.status() != WL_CONNECTED) {
+    LOG_DBG(MODULE, "Calendar refresh skipped: Wi-Fi is not connected");
+    return false;
+  }
+
+  const HalMemory::HeapStats heap = HalMemory::getInternalHeap();
+  if (heap.freeBytes < HttpDownloader::MIN_TLS_FREE_HEAP ||
+      heap.largestBlockBytes < HttpDownloader::MIN_TLS_MAX_ALLOC) {
+    LOG_ERR(MODULE, "Calendar refresh skipped: TLS heap too low (free=%u, max=%u)",
+            static_cast<unsigned>(heap.freeBytes), static_cast<unsigned>(heap.largestBlockBytes));
+    return false;
+  }
+
+  std::string json;
+  json.reserve(MAX_JSON_BYTES);
+  bool payloadTooLarge = false;
+  const bool fetched = HttpDownloader::fetchUrl(SOURCE_URL, [&json, &payloadTooLarge](const uint8_t* data, size_t len) {
+    if (len > MAX_JSON_BYTES - json.size()) {
+      payloadTooLarge = true;
+      return false;
+    }
+    json.append(reinterpret_cast<const char*>(data), len);
+    return true;
+  });
+
+  if (!fetched) {
+    if (payloadTooLarge) {
+      LOG_ERR(MODULE, "Calendar response exceeds %u bytes", static_cast<unsigned>(MAX_JSON_BYTES));
+    } else {
+      LOG_ERR(MODULE, "Calendar fetch failed (HTTP status %d)", HttpDownloader::lastStatus());
+    }
+    return false;
+  }
+
+  if (!acceptJson(json)) {
+    LOG_ERR(MODULE, "Calendar server returned an invalid payload");
+    return false;
+  }
+
+  LOG_INF(MODULE, "Calendar refreshed for %s", currentData.date.c_str());
+  return true;
+}
 
 bool CalendarService::load() {
   std::string json;
