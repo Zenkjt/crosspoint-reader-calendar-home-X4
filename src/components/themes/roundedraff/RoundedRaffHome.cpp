@@ -19,7 +19,7 @@
 namespace {
 constexpr int kCalendarRadius = 16;
 constexpr int kCardRadius = 18;
-constexpr int kMenuRadius = 8;
+constexpr int kMenuRadius = 12;
 // CrossPoint font hierarchy: use UI_12 only for section headings.
 // Dense Home content uses SMALL_FONT_ID so every string can be measured
 // against its actual rendered width before drawing.
@@ -321,7 +321,7 @@ void drawCalendar(GfxRenderer& r, const HomeRenderContext& h) {
   const int y = 10;
   const int w = r.getScreenWidth() - 40;
   // Taller calendar reserves a top information lane for weather and countdown.
-  const int height = 380;
+  const int height = 350;
 
   r.fillRoundedRect(x, y, w, height, kCalendarRadius, Color::White);
   r.drawRoundedRect(x, y, w, height, 2, kCalendarRadius, true);
@@ -426,21 +426,29 @@ void drawOwner(GfxRenderer& r, int x, int y, int width,
 }
 
 void drawDemoCover(GfxRenderer& r, int x, int y, int w, int h) {
-  const int adjustedH = h * 80 / 100;
-  
-  r.fillRoundedRect(x, y, w, adjustedH, 14, Color::DarkGray);
-  r.drawRoundedRect(x, y, w, adjustedH, 2, 14, true);
-  // Every line is measured inside the cover width. Nothing is allowed to
-  // escape into the information column.
-  drawCenteredInBox(r, kInfoFont, x + 8, w - 16, y + 30, "A BOOK", true);
-  drawCenteredInBox(r, kInfoFont, x + 8, w - 16, y + 50, "is", true);
-  r.drawLine(x + 16, y + 72, x + w - 16, y + 72, 1, true);
-  drawCenteredInBox(r, kInfoFont, x + 8, w - 16, y + 101, "A DREAM", true);
-  drawCenteredInBox(r, kInfoFont, x + 8, w - 16, y + 121, "in", true);
-  drawCenteredInBox(r, kInfoFont, x + 8, w - 16, y + 141, "YOUR HANDS", true);
+  // Minimal fallback cover: strong title area, simple geometry, quiet footer.
+  r.fillRoundedRect(x, y, w, h, 5, Color::White);
+  r.drawRoundedRect(x, y, w, h, 2, 5, true);
 
-  r.drawLine(x + 24, y + adjustedH - 58, x + w - 24, y + adjustedH - 58, 1, true);
-  drawCenteredInBox(r, kSmallFont, x + 8, w - 16, y + adjustedH - 42, "đọc sách nhé");
+  const int titleH = h * 42 / 100;
+  r.fillRoundedRect(x + 2, y + 2, w - 4, titleH, 3, Color::Black);
+  r.fillRoundedRect(x + 2, y + titleH / 2, w - 4, titleH / 2, 0, Color::Black);
+
+  const char* title1 = "BOOK";
+  const char* title2 = "COVER";
+  const int title1W = r.getTextWidth(kInfoFont, title1, EpdFontFamily::BOLD);
+  const int title2W = r.getTextWidth(kInfoFont, title2, EpdFontFamily::BOLD);
+  r.drawText(kInfoFont, x + (w - title1W) / 2, y + 34,
+             title1, false, EpdFontFamily::BOLD);
+  r.drawText(kInfoFont, x + (w - title2W) / 2, y + 54,
+             title2, false, EpdFontFamily::BOLD);
+
+  const int midY = y + titleH + (h - titleH) / 2;
+  r.drawLine(x + 2, y + titleH, x + w / 2, midY, 2, true);
+  r.drawLine(x + w / 2, midY, x + w - 2, y + titleH, 2, true);
+  r.drawLine(x + 2, y + h - 42, x + w - 2, y + h - 42, 1, true);
+  drawCenteredInBox(r, kSmallFont, x + 4, w - 8, y + h - 20,
+                    "TANG THU  •  LIBRARY");
 }
 void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
                   const char* title, const char* author,
@@ -517,16 +525,35 @@ void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
 }
 void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
   const int x = 20;
-  const int y = 400;
+  const int y = 365;
   const int w = r.getScreenWidth() - 40;
-  const int height = 280;
+  const int height = 320;
   r.fillRoundedRect(x, y, w, height, kCardRadius, Color::White);
   r.drawRoundedRect(x, y, w, height, 2, kCardRadius, true);
 
   const int dividerX = 230;
-  r.drawLine(dividerX, y + 16, dividerX, y + height - 16, 1, true);
-  r.drawText(kHeadingFont, 34, y + 18, "ĐANG ĐỌC", true, EpdFontFamily::BOLD);
-  r.drawText(kHeadingFont, 248, y + 18, "THÔNG TIN", true, EpdFontFamily::BOLD);
+  constexpr int headerH = 36;
+  constexpr int leftX = 20;
+  constexpr int leftW = dividerX - leftX - 5;
+  constexpr int rightX = dividerX + 5;
+  constexpr int rightW = 460 - rightX;
+
+  // Separate black title bands; labels are centered and reversed to white.
+  r.fillRoundedRect(leftX, y, leftW, headerH, 10, Color::Black);
+  r.fillRoundedRect(rightX, y, rightW, headerH, 10, Color::Black);
+  r.fillRoundedRect(leftX, y + 17, leftW, headerH - 17, 0, Color::Black);
+  r.fillRoundedRect(rightX, y + 17, rightW, headerH - 17, 0, Color::Black);
+
+  const char* leftTitle = "ĐANG ĐỌC";
+  const char* rightTitle = "THÔNG TIN";
+  const int leftTextW = r.getTextWidth(kHeadingFont, leftTitle, EpdFontFamily::BOLD);
+  const int rightTextW = r.getTextWidth(kHeadingFont, rightTitle, EpdFontFamily::BOLD);
+  r.drawText(kHeadingFont, leftX + (leftW - leftTextW) / 2, y + 25,
+             leftTitle, false, EpdFontFamily::BOLD);
+  r.drawText(kHeadingFont, rightX + (rightW - rightTextW) / 2, y + 25,
+             rightTitle, false, EpdFontFamily::BOLD);
+
+  r.drawLine(dividerX, y + headerH, dividerX, y + height - 16, 1, true);
 
   // Dedicated light-gray cover tile with a white safety margin below it.
   const int tileX = 28;
@@ -579,12 +606,11 @@ void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
 // RoundedRaff Home menu: six approved bitmap icons, icon-only.
 // These are deliberately independent of CrossPoint's stock icon assets.
 void drawHomeMenu(GfxRenderer& r, const HomeRenderContext& h) {
-  // Six compact, near-square icon buttons matching the approved reference.
-  // Keep the frame tight around the 40px icon: approximately 71x70px on X4.
+  // Six compact square-ish buttons occupy the band above hardware hints.
   constexpr int side = 12;
   constexpr int gap = 6;
   constexpr int top = 690;
-  constexpr int buttonHeight = 70;
+  constexpr int height = 70;
   const int count = std::max(1, h.menuCount);
   const int available = r.getScreenWidth() - side * 2;
   const int buttonW = std::max(1, (available - gap * (count - 1)) / count);
@@ -606,14 +632,14 @@ void drawHomeMenu(GfxRenderer& r, const HomeRenderContext& h) {
     const int bx = side + i * (buttonW + gap);
     const bool selected = h.selectorIndex == i;
 
-    r.fillRoundedRect(bx, top, buttonW, buttonHeight, kMenuRadius, Color::White);
-    r.drawRoundedRect(bx, top, buttonW, buttonHeight,
-                      selected ? 2 : 1, kMenuRadius, true);
+    r.fillRoundedRect(bx, top, buttonW, height, kMenuRadius, Color::White);
+    r.drawRoundedRect(bx, top, buttonW, height,
+                      selected ? 3 : 1, kMenuRadius, true);
 
     const uint8_t* icon = menuBitmap(h.rowIcon(i));
     if (icon) {
       const int iconX = bx + (buttonW - iconSize) / 2;
-      const int iconY = top + (buttonHeight - iconSize) / 2;
+      const int iconY = top + (height - iconSize) / 2;
       r.drawIcon(icon, iconX, iconY, iconSize);
     }
   }
