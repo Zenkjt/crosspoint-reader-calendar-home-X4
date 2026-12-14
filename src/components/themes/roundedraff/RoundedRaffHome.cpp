@@ -524,49 +524,61 @@ void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
   }
 }
 void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
-  const int x = 20;
   const int y = 365;
-  const int w = r.getScreenWidth() - 40;
   const int height = 320;
-  r.fillRoundedRect(x, y, w, height, kCardRadius, Color::White);
-  r.drawRoundedRect(x, y, w, height, 2, kCardRadius, true);
 
-  const int dividerX = 230;
-  constexpr int headerH = 36;
+  // Two independent panels, each with its own outline and black title band.
   constexpr int leftX = 20;
-  constexpr int leftW = dividerX - leftX - 5;
-  constexpr int rightX = dividerX + 5;
-  constexpr int rightW = 460 - rightX;
+  constexpr int leftW = 205;
+  constexpr int rightX = 235;
+  constexpr int rightW = 225;
+  constexpr int headerH = 36;
+  constexpr int radius = 12;
 
-  // Separate black title bands; labels are centered and reversed to white.
-  r.fillRoundedRect(leftX, y, leftW, headerH, 10, Color::Black);
-  r.fillRoundedRect(rightX, y, rightW, headerH, 10, Color::Black);
-  r.fillRoundedRect(leftX, y + 17, leftW, headerH - 17, 0, Color::Black);
-  r.fillRoundedRect(rightX, y + 17, rightW, headerH - 17, 0, Color::Black);
+  // Panel outlines.
+  r.fillRoundedRect(leftX, y, leftW, height, radius, Color::White);
+  r.drawRoundedRect(leftX, y, leftW, height, 2, radius, true);
+  r.fillRoundedRect(rightX, y, rightW, height, radius, Color::White);
+  r.drawRoundedRect(rightX, y, rightW, height, 2, radius, true);
+
+  // Header bars are clipped visually to each panel and have square lower corners.
+  r.fillRoundedRect(leftX + 1, y + 1, leftW - 2, headerH, 10, Color::Black);
+  r.fillRoundedRect(leftX + 1, y + 18, leftW - 2, headerH - 17, 0, Color::Black);
+  r.fillRoundedRect(rightX + 1, y + 1, rightW - 2, headerH, 10, Color::Black);
+  r.fillRoundedRect(rightX + 1, y + 18, rightW - 2, headerH - 17, 0, Color::Black);
 
   const char* leftTitle = "ĐANG ĐỌC";
   const char* rightTitle = "THÔNG TIN";
-  const int leftTextW = r.getTextWidth(kHeadingFont, leftTitle, EpdFontFamily::BOLD);
-  const int rightTextW = r.getTextWidth(kHeadingFont, rightTitle, EpdFontFamily::BOLD);
-  r.drawText(kHeadingFont, leftX + (leftW - leftTextW) / 2, y + 25,
+  const int leftTextW =
+      r.getTextWidth(kHeadingFont, leftTitle, EpdFontFamily::BOLD);
+  const int rightTextW =
+      r.getTextWidth(kHeadingFont, rightTitle, EpdFontFamily::BOLD);
+
+  // drawText's y coordinate is the text top; keep the complete glyph inside
+  // the 36px black band (the previous y+25 placed its lower half outside).
+  r.drawText(kHeadingFont, leftX + (leftW - leftTextW) / 2, y + 8,
              leftTitle, false, EpdFontFamily::BOLD);
-  r.drawText(kHeadingFont, rightX + (rightW - rightTextW) / 2, y + 25,
+  r.drawText(kHeadingFont, rightX + (rightW - rightTextW) / 2, y + 8,
              rightTitle, false, EpdFontFamily::BOLD);
 
-  r.drawLine(dividerX, y + headerH, dividerX, y + height - 16, 1, true);
-
-  // Dedicated light-gray cover tile with a white safety margin below it.
-  const int tileX = 28;
-  const int tileY = y + 42;
-  const int tileW = 194;
-  const int tileH = 218;
-  const int coverW = 136;
-  const int coverH = 210;
+  // Left panel: extend the light-gray field almost to the bottom edge.
+  // Center the cover vertically within this full-height field.
+  constexpr int tileInset = 8;
+  const int tileX = leftX + tileInset;
+  const int tileY = y + headerH + 8;
+  const int tileW = leftW - tileInset * 2;
+  const int tileH = height - headerH - 16;
+  constexpr int coverW = 136;
+  constexpr int coverH = 210;
   const int coverX = tileX + (tileW - coverW) / 2;
   const int coverY = tileY + (tileH - coverH) / 2;
-  r.fillRoundedRect(tileX, tileY, tileW, tileH, 14, Color::LightGray);
-  const int infoX = 248;
-  const int infoW = 192;
+
+  r.fillRoundedRect(tileX, tileY, tileW, tileH, 12, Color::LightGray);
+
+  // Right panel content stays inside its own frame.
+  const int infoX = rightX + 12;
+  const int infoW = rightW - 24;
+
   if (!h.recentBooks.empty()) {
     const RecentBook& book = h.recentBooks.front();
     bool hasCover = false;
@@ -579,12 +591,13 @@ void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
           const int actualW = std::min(bitmap.getWidth(), coverW);
           const int cx = coverX + (coverW - actualW) / 2;
           r.drawBitmap(bitmap, cx, coverY, actualW, coverH);
-            hasCover = true;
+          hasCover = true;
         }
         file.close();
       }
     }
     if (!hasCover) drawDemoCover(r, coverX, coverY, coverW, coverH);
+
     const bool progressValid = h.readingProgress >= 0;
     const int progressPercent = progressValid ? h.readingProgress : 0;
     drawBookInfo(r, infoX, y + 58, infoW,
@@ -595,11 +608,11 @@ void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
     drawOwner(r, infoX, y + 228, infoW, h);
     return;
   }
+
   drawDemoCover(r, coverX, coverY, coverW, coverH);
   drawBookInfo(r, infoX, y + 58, infoW,
                "Đọc sách mắt như đèn muôn năm", "Cao Bá Quát",
                true, 62, 173, 278);
-
   r.drawLine(infoX, y + 220, infoX + infoW, y + 220, 1, true);
   drawOwner(r, infoX, y + 228, infoW, h);
 }
