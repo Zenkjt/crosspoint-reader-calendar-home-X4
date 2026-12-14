@@ -473,23 +473,26 @@ void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
   const int fillW = std::max(1, (barW - 2) * pct / 100);
   r.fillRoundedRect(infoX + 1, barY + 1, fillW, barH - 2, 1, Color::Black);
   const std::string pctText = std::to_string(pct) + "%";
-  const std::string pages =
-      std::to_string(currentPage) + " / " + std::to_string(totalPages) + " trang";
   const int pctWidth =
       r.getTextWidth(kInfoFont, pctText.c_str(), EpdFontFamily::BOLD);
+  const int metricsY = barY + 22;
+  r.drawText(kInfoFont, infoX, metricsY, pctText.c_str(), true,
+             EpdFontFamily::BOLD);
+
+  // HomeRenderContext currently exposes only a percentage, not page counters.
+  // Draw the page count only when a caller actually supplies valid values.
+  if (currentPage <= 0 || totalPages <= 0) return;
+
+  const std::string pages =
+      std::to_string(currentPage) + " / " + std::to_string(totalPages) + " trang";
   const int pageWidth =
       r.getTextWidth(kInfoFont, pages.c_str(), EpdFontFamily::BOLD);
-  const int metricsY = barY + 22;
   const int pageX = infoX + infoW - pageWidth;
   const int minGap = 8;
-  if (pageWidth > 0 && pageWidth + pctWidth + minGap <= infoW) {
-    r.drawText(kInfoFont, infoX, metricsY, pctText.c_str(), true,
-               EpdFontFamily::BOLD);
+  if (pageWidth + pctWidth + minGap <= infoW) {
     r.drawText(kInfoFont, pageX, metricsY, pages.c_str(), true,
                EpdFontFamily::BOLD);
   } else {
-    r.drawText(kInfoFont, infoX, metricsY, pctText.c_str(), true,
-               EpdFontFamily::BOLD);
     const int remainingWidth = std::max(1, infoW - pctWidth - minGap);
     const std::string safePages =
         r.truncatedText(kInfoFont, pages.c_str(), remainingWidth,
@@ -543,10 +546,11 @@ void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
       }
     }
     if (!hasCover) drawDemoCover(r, coverX, coverY, coverW, coverH);
+    const bool progressValid = h.readingProgress >= 0;
+    const int progressPercent = progressValid ? h.readingProgress : 0;
     drawBookInfo(r, infoX, y + 58, infoW,
                  book.title.c_str(), book.author.c_str(),
-                 h.readingProgressValid, h.readingPercentage,
-                 h.readingCurrentPage, h.readingTotalPages);
+                 progressValid, progressPercent, 0, 0);
 
     r.drawLine(infoX, y + 270, infoX + infoW, y + 270, 1, true);
     drawOwner(r, infoX, y + 292, infoW, h);
