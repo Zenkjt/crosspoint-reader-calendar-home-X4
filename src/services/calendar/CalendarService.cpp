@@ -1,0 +1,154 @@
+#include "CalendarService.h"
+
+#include <ArduinoJson.h>
+#include <HalStorage.h>
+#include <Logging.h>
+
+#include <cstring>
+#include <utility>
+
+namespace {
+constexpr char MODULE[] = "CAL";
+constexpr char CACHE_TEMP_PATH[] = "/.crosspoint/calendar.json.tmp";
+constexpr size_t MAX_DATE_LENGTH = 10;
+constexpr size_t MAX_WEEKDAY_TEXT_LENGTH = 20;
+constexpr size_t MAX_OWNER_NAME_LENGTH = 48;
+constexpr size_t MAX_OWNER_PHONE_LENGTH = 24;
+constexpr size_t MAX_OWNER_EMAIL_LENGTH = 64;
+
+bool isLeapYear(const int year) { return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0); }
+
+bool parseDate(const char* value, int& year, int& month, int& day) {
+  if (!value || std::strlen(value) != MAX_DATE_LENGTH || value[4] != '-' || value[7] != '-') return false;
+  for (size_t i = 0; i < MAX_DATE_LENGTH; ++i) {
+    if (i != 4 && i != 7 && (value[i] < '0' || value[i] > '9')) return false;
+  }
+
+  year = (value[0] - '0') * 1000 + (value[1] - '0') * 100 + (value[2] - '0') * 10 + value[3] - '0';
+  month = (value[5] - '0') * 10 + value[6] - '0';
+  day = (value[8] - '0') * 10 + value[9] - '0';
+  if (year < 2000 || month < 1 || month > 12) return false;
+
+  static constexpr uint8_t DAYS_PER_MONTH[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  const int maxDay = month == 2 && isLeapYear(year) ? 29 : DAYS_PER_MONTH[month - 1];
+  return day >= 1 && day <= maxDay;
+}
+
+bool copyBoundedString(JsonVariantConst value, size_t maxLength, std::string& out) {
+  if (!value.is<const char*>()) return false;
+  const char* text = value.as<const char*>();
+  if (!text) return false;
+  const size_t length = std::strlen(text);
+  if (length > maxLength) return false;
+  out.assign(text, length);
+  return true;
+}
+}  // namespace
+
+CalendarService::CalendarService() = default;
+
+bool CalendarService::load() {
+  std::string json;
+  if (!Storage.readFileToString(MODULE, CACHE_PATH, MAX_JSON_BYTES, json)) {
+    LOG_DBG(MODULE, "No calendar cache available; using defaults");
+    currentData = CalendarData{};
+    return false;
+  }
+
+  CalendarData cached;
+  if (!parseJson(json, cached)) {
+    LOG_ERR(MODULE, "Calendar cache is invalid; using defaults");
+    currentData = CalendarData{};
+    return false;
+  }
+
+  currentData = std::move(cached);
+  LOG_INF(MODULE, "Loaded calendar cache for %s", currentData.date.c_str());
+  return true;
+}
+
+bool CalendarService::acceptJson(const std::string& json) {
+  CalendarData parsed;
+  if (json.empty() || json.size() > MAX_JSON_BYTES || !parseJson(json, parsed)) {
+    LOG_ERR(MODULE, "Rejected invalid calendar payload (%u bytes)", static_cast<unsigned>(json.size()));
+    return false;
+  }
+
+  currentData = std::move(parsed);
+  if (!saveCache(json)) {
+    LOG_ERR(MODULE, "Calendar updated in RAM but cache write failed");
+  }
+  return true;
+}
+
+bool CalendarService::parseJson(const std::string& json, CalendarData& out) {
+  if (json.empty() || json.size() > MAX_JSON_BYTES) return false;
+
+  JsonDocument doc;
+  const DeserializationError error = deserializeJson(doc, json, DeserializationOption::NestingLimit(4));
+  if (error != DeserializationError::Ok) {
+    LOG_ERR(MODULE, "Calendar JSON parse failed: %s", error.c_str());
+    return false;
+  }
+
+  const char* date = doc["date"] | static_cast<const char*>(nullptr);
+  int year = 0;
+  int month = 0;
+  int day = 0;
+  if (!parseDate(date, year, month, day)) return false;
+
+  const JsonObjectConst calendar = doc["calendar"].as<JsonObjectConst>();
+  const JsonObjectConst owner = doc["owner"].as<JsonObjectConst>();
+  if (calendar.isNull() || owner.isNull()) return false;
+
+  const int solarDay = calendar["day"] | 0;
+  const int solarMonth = calendar["month"] | 0;
+  const int weekday = calendar["weekday"] | 0;
+  const int lunarDay = calendar["lunar_day"] | 0;
+  const int lunarMonth = calendar["lunar_month"] | 0;
+  if (solarDay != day || solarMonth != month || weekday < 1 || weekday > 7 || lunarDay < 1 || lunarDay > 30 ||
+      lunarMonth < 1 || lunarMonth > 12) {
+    return false;
+  }
+
+  CalendarData parsed;
+  parsed.date = date;
+  parsed.day = static_cast<uint8_t>(solarDay);
+  parsed.month = static_cast<uint8_t>(solarMonth);
+  parsed.weekday = static_cast<uint8_t>(weekday);
+  static constexpr const char* WEEKDAY_NAMES[] = {"", "THỨ HAI", "THỨ BA", "THỨ TƯ", "THỨ NĂM",
+                                                   "THỨ SÁU", "THỨ BẢY", "CHỦ NHẬT"};
+  if (calendar["weekday_text"].is<const char*>()) {
+    if (!copyBoundedString(calendar["weekday_text"], MAX_WEEKDAY_TEXT_LENGTH, parsed.weekdayText)) return false;
+  } else {
+    parsed.weekdayText = WEEKDAY_NAMES[weekday];
+  }
+  parsed.lunarDay = static_cast<uint8_t>(lunarDay);
+  parsed.lunarMonth = static_cast<uint8_t>(lunarMonth);
+  if (!copyBoundedString(owner["name"], MAX_OWNER_NAME_LENGTH, parsed.ownerName) ||
+      !copyBoundedString(owner["phone"], MAX_OWNER_PHONE_LENGTH, parsed.ownerPhone) ||
+      !copyBoundedString(owner["email"], MAX_OWNER_EMAIL_LENGTH, parsed.ownerEmail)) {
+    return false;
+  }
+  parsed.valid = true;
+  out = std::move(parsed);
+  return true;
+}
+
+bool CalendarService::saveCache(const std::string& json) {
+  if (!Storage.ensureDirectoryExists("/.crosspoint")) return false;
+
+  HalFile file = Storage.open(CACHE_TEMP_PATH, O_WRONLY | O_CREAT | O_TRUNC);
+  if (!file) return false;
+  const size_t written = file.write(reinterpret_cast<const uint8_t*>(json.data()), json.size());
+  const bool closed = file.close();
+  if (written != json.size() || !closed) {
+    Storage.remove(CACHE_TEMP_PATH);
+    return false;
+  }
+  if (!Storage.replaceFile(CACHE_TEMP_PATH, CACHE_PATH)) {
+    Storage.remove(CACHE_TEMP_PATH);
+    return false;
+  }
+  return true;
+}
