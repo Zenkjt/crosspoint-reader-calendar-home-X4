@@ -420,6 +420,15 @@ freeink::ui::Rect BaseTheme::headerBand(const GfxRenderer& renderer, const freei
                            static_cast<int16_t>(rect.width - l - r), static_cast<int16_t>(rect.height - offset)};
 }
 
+void BaseTheme::drawHome(GfxRenderer& renderer, const HomeRenderContext& context) const {
+  drawHeader(renderer, context.headerRect, context.headerTitle, nullptr, false);
+  drawRecentBookCover(renderer, context.coverRect, context.recentBooks, context.selectorIndex,
+                      context.coverRendered, context.coverBufferStored, context.bufferRestored,
+                      context.storeCoverBuffer, context.readingProgress);
+  drawButtonMenu(renderer, context.menuRect, context.menuCount, context.menuSelectedIndex,
+                 context.menuLabel, context.rowIcon);
+}
+
 void BaseTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle,
                            const bool backButton) const {
   // Every activity header renders through the FreeInkUI header + battery

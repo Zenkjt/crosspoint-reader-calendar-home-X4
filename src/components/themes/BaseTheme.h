@@ -150,6 +150,27 @@ enum UIIcon {
   Blocks
 };
 
+
+// HomeActivity owns navigation and state; the theme receives the layout and
+// cover-buffer bookkeeping needed to render Home as one composition.
+struct HomeRenderContext {
+  Rect headerRect;
+  Rect coverRect;
+  Rect menuRect;
+  const char* headerTitle;
+  const std::vector<RecentBook>& recentBooks;
+  int selectorIndex;
+  int menuSelectedIndex;
+  int menuCount;
+  const std::function<std::string(int index)>& menuLabel;
+  const std::function<UIIcon(int index)>& rowIcon;
+  bool& coverRendered;
+  bool& coverBufferStored;
+  bool& bufferRestored;
+  std::function<bool()> storeCoverBuffer;
+  int readingProgress;
+};
+
 // Default theme implementation (Classic Theme)
 // Additional themes can inherit from this and override methods as needed
 
@@ -295,6 +316,7 @@ class BaseTheme {
   virtual void drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                               const std::function<std::string(int index)>& buttonLabel,
                               const std::function<UIIcon(int index)>& rowIcon) const;
+  virtual void drawHome(GfxRenderer& renderer, const HomeRenderContext& context) const;
   static void drawSelectionHandle(const GfxRenderer& renderer, Rect rect, bool left);
   static void drawSelectionActions(const GfxRenderer& renderer, Rect rect, int count = 3, int firstAction = 0);
   virtual Rect drawPopup(const GfxRenderer& renderer, const char* message) const;
