@@ -320,35 +320,50 @@ void drawCalendar(GfxRenderer& r, const HomeRenderContext& h) {
   const int x = 20;
   const int y = 10;
   const int w = r.getScreenWidth() - 40;
-  const int height = 300;
+  // Taller calendar reserves a top information lane for weather and countdown.
+  const int height = 380;
 
   r.fillRoundedRect(x, y, w, height, kCalendarRadius, Color::White);
   r.drawRoundedRect(x, y, w, height, 2, kCalendarRadius, true);
 
-  drawCenteredInBox(r, UI_12_FONT_ID, x + 8, w - 16, y + 34,
+  // Two-line status header, matching the Tàng Thư Sleep Screen composition.
+  // Live values will be connected later through X4-calendar-tool.
+  const std::string weatherLine1 = "HÀ NỘI, --°C (--°C)";
+  const std::string weatherLine2 = "--–--°C · --%";
+  const std::string countdownLine1 = "-- ngày";
+  const std::string countdownLine2 = "đến Tết Âm lịch";
+
+  r.drawText(kSmallFont, x + 12, y + 25, weatherLine1.c_str(), true,
+             EpdFontFamily::BOLD);
+  r.drawText(kSmallFont, x + 12, y + 50, weatherLine2.c_str(), true,
+             EpdFontFamily::REGULAR);
+
+  const int countdownWidth1 =
+      r.getTextWidth(kSmallFont, countdownLine1.c_str(), EpdFontFamily::BOLD);
+  const int countdownWidth2 =
+      r.getTextWidth(kSmallFont, countdownLine2.c_str(), EpdFontFamily::BOLD);
+  r.drawText(kSmallFont, x + w - 12 - countdownWidth1, y + 25,
+             countdownLine1.c_str(), true, EpdFontFamily::BOLD);
+  r.drawText(kSmallFont, x + w - 12 - countdownWidth2, y + 50,
+             countdownLine2.c_str(), true, EpdFontFamily::BOLD);
+
+  drawCenteredInBox(r, UI_12_FONT_ID, x + 8, w - 16, y + 88,
                     "THÁNG 9", true);
 
   // Solar day: keep the bitmap in LOGICAL PORTRAIT orientation.
-  // We deliberately do NOT use GfxRenderer::drawImage() here because that
-  // low-level path delegates raw bitmap interpretation to the panel driver,
-  // whose physical byte layout is not the same as our logical portrait bitmap.
-  // drawPixel() is unambiguous: each bitmap pixel is rendered in logical
-  // coordinates and GfxRenderer performs the Portrait coordinate mapping.
-  int dayValue = 1;
-  dayValue = 4;
+  // drawPixel() keeps the bitmap independent of the panel driver's raw layout.
+  int dayValue = 4;
   dayValue = std::clamp(dayValue, 1, 31);
 
   const int tens = dayValue / 10;
   const int ones = dayValue % 10;
-
-  constexpr int digitW = CalendarDayDigitWidth;   // 90 logical px
-  constexpr int digitH = CalendarDayDigitHeight;  // 110 logical px
+  constexpr int digitW = CalendarDayDigitWidth;
   constexpr int digitGap = 4;
 
   const int digitCount = dayValue >= 10 ? 2 : 1;
   const int groupW = digitCount * digitW + (digitCount - 1) * digitGap;
   const int groupX = x + (w - groupW) / 2;
-  const int dayY = y + 92;
+  const int dayY = y + 125;
 
   const auto digitBitmap = [](int digit) -> const uint8_t* {
     static const uint8_t* const digits[] = {
@@ -362,15 +377,12 @@ void drawCalendar(GfxRenderer& r, const HomeRenderContext& h) {
   const auto drawLogicalDigit =
       [&r](const uint8_t* bitmap, int px, int py) {
         constexpr int bytesPerRow = (CalendarDayDigitWidth + 7) / 8;
-
         for (int yy = 0; yy < CalendarDayDigitHeight; ++yy) {
           const uint8_t* row = bitmap + yy * bytesPerRow;
           for (int xx = 0; xx < CalendarDayDigitWidth; ++xx) {
             const uint8_t byte = row[xx >> 3];
             const uint8_t mask = static_cast<uint8_t>(0x80u >> (xx & 7));
-            if (byte & mask) {
-              r.drawPixel(px + xx, py + yy, true);
-            }
+            if (byte & mask) r.drawPixel(px + xx, py + yy, true);
           }
         }
       };
@@ -382,9 +394,9 @@ void drawCalendar(GfxRenderer& r, const HomeRenderContext& h) {
     drawLogicalDigit(digitBitmap(ones), groupX + digitW + digitGap, dayY);
   }
 
-  drawCenteredInBox(r, UI_12_FONT_ID, x + 8, w - 16, y + 210,
+  drawCenteredInBox(r, UI_12_FONT_ID, x + 8, w - 16, y + 258,
                     "THỨ SÁU", true);
-  drawCenteredInBox(r, UI_10_FONT_ID, x + 8, w - 16, y + 242,
+  drawCenteredInBox(r, UI_10_FONT_ID, x + 8, w - 16, y + 292,
                     "Âm lịch: 23 tháng 7");
 }
 
@@ -436,7 +448,7 @@ void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
                   int currentPage, int totalPages) {
   // Book title: bold, same body font size, up to six visual lines.
   // Each line is width-safe and truncated if necessary.
-  constexpr int kTitleLines = 6;
+  constexpr int kTitleLines = 3;
   constexpr int kTitleLineGap = 20;
   constexpr int kAuthorGap = 8;
   constexpr int kProgressGap = 20;
@@ -460,7 +472,7 @@ void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
   }
 
   // Progress starts 20px lower than the original V6 position.
-  const int progressY = infoY + 128;
+  const int progressY = infoY + 116;
   r.drawText(kInfoFont, infoX, progressY, "Tiến trình đọc", true,
              EpdFontFamily::BOLD);
 
@@ -505,9 +517,9 @@ void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
 }
 void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
   const int x = 20;
-  const int y = 320;
+  const int y = 400;
   const int w = r.getScreenWidth() - 40;
-  const int height = 360;
+  const int height = 280;
   r.fillRoundedRect(x, y, w, height, kCardRadius, Color::White);
   r.drawRoundedRect(x, y, w, height, 2, kCardRadius, true);
 
@@ -518,13 +530,13 @@ void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
 
   // Dedicated light-gray cover tile with a white safety margin below it.
   const int tileX = 28;
-  const int tileY = y + 50;
+  const int tileY = y + 42;
   const int tileW = 194;
-  const int tileH = 295;
-  const int coverW = 155;
-  const int coverH = 300;
+  const int tileH = 218;
+  const int coverW = 136;
+  const int coverH = 210;
   const int coverX = tileX + (tileW - coverW) / 2;
-  const int coverY = tileY + (tileH - coverH) / 2 + 20;
+  const int coverY = tileY + (tileH - coverH) / 2;
   r.fillRoundedRect(tileX, tileY, tileW, tileH, 14, Color::LightGray);
   const int infoX = 248;
   const int infoW = 192;
@@ -552,8 +564,8 @@ void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
                  book.title.c_str(), book.author.c_str(),
                  progressValid, progressPercent, 0, 0);
 
-    r.drawLine(infoX, y + 270, infoX + infoW, y + 270, 1, true);
-    drawOwner(r, infoX, y + 292, infoW, h);
+    r.drawLine(infoX, y + 220, infoX + infoW, y + 220, 1, true);
+    drawOwner(r, infoX, y + 228, infoW, h);
     return;
   }
   drawDemoCover(r, coverX, coverY, coverW, coverH);
@@ -561,19 +573,17 @@ void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
                "Đọc sách mắt như đèn muôn năm", "Cao Bá Quát",
                true, 62, 173, 278);
 
-  r.drawLine(infoX, y + 270, infoX + infoW, y + 270, 1, true);
-  drawOwner(r, infoX, y + 292, infoW, h);
+  r.drawLine(infoX, y + 220, infoX + infoW, y + 220, 1, true);
+  drawOwner(r, infoX, y + 228, infoW, h);
 }
 // RoundedRaff Home menu: six approved bitmap icons, icon-only.
 // These are deliberately independent of CrossPoint's stock icon assets.
 void drawHomeMenu(GfxRenderer& r, const HomeRenderContext& h) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const int side = metrics.contentSidePadding;
-  const int gap = metrics.menuSpacing;
-  const int top =
-      metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset;
-  const int height =
-      std::max(1, r.getScreenHeight() - top - metrics.buttonHintsHeight);
+  // Six compact square-ish buttons occupy the band above hardware hints.
+  constexpr int side = 12;
+  constexpr int gap = 6;
+  constexpr int top = 690;
+  constexpr int height = 70;
   const int count = std::max(1, h.menuCount);
   const int available = r.getScreenWidth() - side * 2;
   const int buttonW = std::max(1, (available - gap * (count - 1)) / count);
