@@ -34,6 +34,16 @@ bool parseDate(const char* value, int& year, int& month, int& day) {
   return day >= 1 && day <= maxDay;
 }
 
+// Returns ISO weekday numbering: Monday=1 ... Sunday=7.
+int weekdayFromDate(const int year, const int month, const int day) {
+  static constexpr int MONTH_OFFSETS[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+  const int adjustedYear = month < 3 ? year - 1 : year;
+  const int sundayZero = (adjustedYear + adjustedYear / 4 - adjustedYear / 100 + adjustedYear / 400 +
+                         MONTH_OFFSETS[month - 1] + day) %
+                        7;
+  return sundayZero == 0 ? 7 : sundayZero;
+}
+
 bool copyBoundedString(JsonVariantConst value, size_t maxLength, std::string& out) {
   if (!value.is<const char*>()) return false;
   const char* text = value.as<const char*>();
@@ -106,8 +116,9 @@ bool CalendarService::parseJson(const std::string& json, CalendarData& out) {
   const int weekday = calendar["weekday"] | 0;
   const int lunarDay = calendar["lunar_day"] | 0;
   const int lunarMonth = calendar["lunar_month"] | 0;
-  if (solarDay != day || solarMonth != month || weekday < 1 || weekday > 7 || lunarDay < 1 || lunarDay > 30 ||
-      lunarMonth < 1 || lunarMonth > 12) {
+  if (solarDay != day || solarMonth != month || weekday < 1 || weekday > 7 ||
+      weekday != weekdayFromDate(year, month, day) || lunarDay < 1 || lunarDay > 30 || lunarMonth < 1 ||
+      lunarMonth > 12) {
     return false;
   }
 
