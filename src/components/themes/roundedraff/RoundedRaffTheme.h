@@ -7,8 +7,6 @@ class GfxRenderer;
 namespace RoundedRaffMetrics {
 constexpr ThemeMetrics values = {.batteryWidth = 15,
                                  .batteryHeight = 12,
-                                 // Keep RoundedRaff's own title/content sizing while the firmware
-                                 // places the battery and clock in Lyra's status slot.
                                  .topPadding = 13,
                                  .batteryBarHeight = 24,
                                  .headerHeight = 84,
@@ -22,30 +20,23 @@ constexpr ThemeMetrics values = {.batteryWidth = 15,
                                  .listRowRadius = 20,
                                  .listInset = 20,
                                  .listSidePadding = 20,
-                                 .listSelectionStyle = 0,  // invert fill (black card)
+                                 .listSelectionStyle = 0,
                                  .listScrollWidth = 4,
                                  .listScrollSide = 0,
                                  .listTitleBold = true,
                                  .headerSidePadding = 18,
                                  .headerUnderlineSize = 0,
-                                 .headerTitleAlign = 0,  // left
+                                 .headerTitleAlign = 0,
                                  .headerBatterySide = 0,
-                                 // The header clock always stays in Lyra's top-left slot; RoundedRaff
-                                 // keeps its own title styling below that slot.
                                  .headerShowsClock = true,
-                                 .menuRowHeight = 42,  // not authoritative: getMenuRowHeight() derives the drawn height
+                                 .menuRowHeight = 42,
                                  .menuSpacing = 6,
                                  .tabSpacing = 10,
                                  .tabBarHeight = 50,
                                  .tabPillFullSlot = true,
                                  .scrollBarWidth = 4,
                                  .scrollBarRightOffset = 5,
-                                 // Tall enough that the home band's centered book title clears the
-                                 // battery strip above and keeps padding below.
                                  .homeTopPadding = 80,
-                                 // Smaller cover tile so the home menu sits higher (fits 5 items
-                                 // without overlap); shrunk by the homeTopPadding growth above so
-                                 // the menu keeps its position.
                                  .homeCoverHeight = 300,
                                  .homeCoverTileHeight = 325,
                                  .homeRecentBooksCount = 1,
@@ -100,6 +91,7 @@ class RoundedRaffTheme : public BaseTheme {
   void drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                       const std::function<std::string(int index)>& buttonLabel,
                       const std::function<UIIcon(int index)>& rowIcon) const override;
+  void drawHome(GfxRenderer& renderer, const HomeRenderContext& home) const override;
   void drawTextField(const GfxRenderer& renderer, Rect rect, int textWidth, bool cursorMode = false,
                      int contentStartX = 0, int contentWidth = 0) const override;
   void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
