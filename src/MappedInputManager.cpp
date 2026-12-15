@@ -22,6 +22,23 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
   const bool sharedConfirmRelease =
       BoardConfig::ACTIVE.inputStyle == BoardConfig::InputStyle::DigitalConfirmPowerHold &&
       gpio.wasReleased(HalGPIO::BTN_CONFIRM);
+  // Classify the configured physical Confirm key independently from Power.
+  // A single Confirm is replayed after the double-click window; a double
+  // Confirm is consumed by the main loop as the Calendar refresh gesture.
+  confirmClickClassificationEnabled =
+      SETTINGS.frontButtonConfirm != HalGPIO::BTN_POWER &&
+      BoardConfig::ACTIVE.inputStyle != BoardConfig::InputStyle::DigitalConfirmPowerHold;
+  confirmSingleClickFrame = false;
+  confirmDoubleClickFrame = false;
+  if (confirmClickClassificationEnabled) {
+    const uint8_t confirmKey = SETTINGS.frontButtonConfirm;
+    const auto click = confirmButtonClickInput.update(
+        millis(), gpio.isPressed(confirmKey), gpio.wasReleased(confirmKey), gpio.getHeldTime());
+    confirmSingleClickFrame = click == PowerButtonClickInput::Click::Single;
+    confirmDoubleClickFrame = click == PowerButtonClickInput::Click::Double;
+  } else {
+    confirmButtonClickInput.reset();
+  }
   // Shared keys are physically held before the SDK emits logical Power.
   powerButtonInput.update(isPowerHeld(), powerReleased || sharedConfirmRelease,
                           (powerHeld || powerReleased) ? gpio.getPowerButtonHeldTime() : 0,
@@ -44,13 +61,14 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
   }
   powerSleepFrame = false;
   powerSingleClickFrame = false;
-  const bool classifyPower =
-      CrossPointSettings::hasPowerDoubleClick() && SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE;
+  powerDoubleClickFrame = false;
+  const bool classifyPower = CrossPointSettings::hasPowerDoubleClick();
   if (classifyPower && !gpio.isPressed(HalGPIO::BTN_DOWN) && !powerButtonInput.suppressesHold() &&
       !wasPowerReleaseConsumed()) {
     const auto click = powerButtonClickInput.update(millis(), gpio.isPressed(HalGPIO::BTN_POWER),
                                                     wasShortPowerReleased(), gpio.getPowerButtonHeldTime());
     powerSingleClickFrame = click == PowerButtonClickInput::Click::Single;
+    powerDoubleClickFrame = click == PowerButtonClickInput::Click::Double;
     if (click != PowerButtonClickInput::Click::None) {
       const auto action = click == PowerButtonClickInput::Click::Double ? SETTINGS.doublePwrBtn : SETTINGS.shortPwrBtn;
       switch (action) {
@@ -91,49 +109,6 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
   } else {
     powerButtonClickInput.reset();
   }
-
-  // The configured physical Confirm key supports a double-click calendar refresh.
-  // A short first click is held until the double-click window expires so it cannot
-  // activate the current screen before a possible second click is classified.
-  confirmSingleClickFrame = false;
-  confirmDoubleClickFrame = false;
-  confirmReleaseDeferredFrame = false;
-  const bool classifyConfirm =
-      BoardConfig::ACTIVE.inputStyle != BoardConfig::InputStyle::DigitalConfirmPowerHold;
-  if (classifyConfirm) {
-    const uint8_t confirmButton = SETTINGS.frontButtonConfirm;
-    const bool confirmReleased = gpio.wasReleased(confirmButton);
-    const unsigned long confirmHeldMs = gpio.getHeldTime();
-    const uint32_t now = millis();
-
-    // Expire the first click independently of the current press state. This
-    // also preserves it if the next press turns into a hold instead of a click.
-    if (confirmClickPending && now - confirmClickAt > PowerButtonClickInput::DOUBLE_CLICK_MS) {
-      confirmClickPending = false;
-      confirmSingleClickFrame = true;
-    }
-
-    if (confirmReleased) {
-      if (confirmHeldMs <= PowerButtonClickInput::MAX_CLICK_HOLD_MS) {
-        if (confirmClickPending) {
-          confirmClickPending = false;
-          confirmDoubleClickFrame = true;
-        } else {
-          confirmClickPending = true;
-          confirmClickAt = now;
-        }
-        confirmReleaseDeferredFrame = true;
-      } else if (confirmClickPending) {
-        // A press that was too long to qualify as the second click must not
-        // discard the first click. The current release remains a normal input.
-        confirmClickPending = false;
-        confirmSingleClickFrame = true;
-      }
-    }
-  } else {
-    confirmClickPending = false;
-  }
-
   // Touch boards without a home key: a short power click can carry a reader
   // shortcut (see SHORT_PWRBTN).
   if (!classifyPower && homeAction == HomeButtonAction::Ignore && wasShortPowerReleased()) {
@@ -506,6 +481,7 @@ bool MappedInputManager::wasPressed(const Button button) const {
   if ((button == Button::NavPrevious || button == Button::Left) && remoteInput.button == RemoteButton::Previous)
     return true;
   if (button == Button::Confirm && homeAction == HomeButtonAction::Confirm) return true;
+  if (button == Button::Confirm && confirmClickClassificationEnabled) return confirmSingleClickFrame;
   if (button == Button::Back && wasBackGesture()) return true;
 #if FREEINK_CAP_TOUCH
   if (button == Button::Confirm && wasPowerConfirmClick()) return true;
@@ -514,8 +490,7 @@ bool MappedInputManager::wasPressed(const Button button) const {
 }
 
 bool MappedInputManager::wasReleased(const Button button) const {
-  if (button == Button::Power && CrossPointSettings::hasPowerDoubleClick() &&
-      SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE) {
+  if (button == Button::Power && CrossPointSettings::hasPowerDoubleClick()) {
     return false;  // Classified clicks are dispatched once through homeAction.
   }
   if (button == Button::Confirm && remoteInput.button == RemoteButton::Confirm) return true;
@@ -524,15 +499,11 @@ bool MappedInputManager::wasReleased(const Button button) const {
   if ((button == Button::NavPrevious || button == Button::Left) && remoteInput.button == RemoteButton::Previous)
     return true;
   if (button == Button::Confirm && homeAction == HomeButtonAction::Confirm) return true;
+  if (button == Button::Confirm && confirmClickClassificationEnabled) return confirmSingleClickFrame;
   if (button == Button::Back && wasBackGesture()) return true;
 #if FREEINK_CAP_TOUCH
   if (button == Button::Confirm && wasPowerConfirmClick()) return true;
 #endif
-  if (button == Button::Confirm &&
-      BoardConfig::ACTIVE.inputStyle != BoardConfig::InputStyle::DigitalConfirmPowerHold) {
-    if (confirmSingleClickFrame) return true;
-    if (confirmReleaseDeferredFrame) return false;
-  }
   return mapButton(button, &HalGPIO::wasReleased);
 }
 

@@ -1236,12 +1236,11 @@ void loop() {
   }
 
   // A double-click on the configured physical Confirm key refreshes the
-  // calendar snapshot. Invalid or unavailable responses leave the last valid
-  // cache intact; single Confirm clicks are dispatched after the click window.
+  // calendar snapshot. Power double-click remains reserved for its own setting.
   if (mappedInputManager.wasConfirmDoubleClick()) {
     LOG_INF("CAL", "Confirm double-click detected; refreshing calendar snapshot");
     const bool refreshed = CalendarService::instance().refresh();
-    if (!refreshed) LOG_ERR("CAL", "Confirm double-click refresh did not complete; keeping cached data");
+    if (!refreshed) LOG_ERR("CAL", "Confirm double-click refresh failed; keeping cached data");
     activityManager.requestUpdate();
   }
 
@@ -1257,8 +1256,7 @@ void loop() {
     enterDeepSleep();
     return;
   }
-  const bool powerDoubleClickEnabled =
-      CrossPointSettings::hasPowerDoubleClick() && SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE;
+  const bool powerDoubleClickEnabled = CrossPointSettings::hasPowerDoubleClick();
 
 #if defined(CROSSPOINT_NO_AUTO_SLEEP) && CROSSPOINT_NO_AUTO_SLEEP
   // CROSSPOINT_NO_AUTO_SLEEP=1 keeps the device awake on a test bench; the power key still sleeps it.
@@ -1273,7 +1271,7 @@ void loop() {
     return;
   }
 
-  // With a configured Power double-click action and SLEEP, a press still within the click window is a
+  // With Power double-click classification and SLEEP, a press still within the click window is a
   // double-click candidate — let it be released and evaluated above instead
   // of sleeping on button-down.
   const bool awaitingClickWindow = powerDoubleClickEnabled &&

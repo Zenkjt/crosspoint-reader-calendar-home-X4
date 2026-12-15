@@ -75,6 +75,30 @@ static const uint8_t BookBitmap[200] = {
 };
 
 
+// BookStackBitmap: compact stacked-books symbol for the Library menu entry.
+static const uint8_t BookStackBitmap[200] = {
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xF8, 0x00, 0x00, 0x00, 0x3F,
+  0xFB, 0xDF, 0xFF, 0xFF, 0xBF, 0xFB, 0xDF, 0xFF, 0xFF, 0xBF,
+  0xFB, 0xDF, 0xFF, 0xFF, 0xBF, 0xFB, 0xDF, 0xFF, 0xFF, 0xBF,
+  0xFB, 0xDF, 0xFF, 0xFF, 0xBF, 0xFB, 0xDF, 0xFF, 0xFF, 0xBF,
+  0xF8, 0x00, 0x00, 0x00, 0x3F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFE, 0x00, 0x00, 0x00, 0x1F, 0xFE, 0xF7, 0xFF, 0xFF, 0xDF,
+  0xFE, 0xF7, 0xFF, 0xFF, 0xDF, 0xFE, 0xF7, 0xFF, 0xFF, 0xDF,
+  0xFE, 0xF7, 0xFF, 0xFF, 0xDF, 0xFE, 0xF7, 0xFF, 0xFF, 0xDF,
+  0xFE, 0xF7, 0xFF, 0xFF, 0xDF, 0xFE, 0x00, 0x00, 0x00, 0x1F,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xF0, 0x00, 0x00, 0x00, 0x1F,
+  0xF7, 0xBF, 0xFF, 0xFF, 0xDF, 0xF7, 0xBF, 0xFF, 0xFF, 0xDF,
+  0xF7, 0xBF, 0xFF, 0xFF, 0xDF, 0xF7, 0xBF, 0xFF, 0xFF, 0xDF,
+  0xF7, 0xBF, 0xFF, 0xFF, 0xDF, 0xF7, 0xBF, 0xFF, 0xFF, 0xDF,
+  0xF0, 0x00, 0x00, 0x00, 0x1F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+};
+
 // FolderBitmap: 40x40 monochrome bitmap derived from the approved RoundedRaff icon reference.
 // Stored in the inverse orientation required by GfxRenderer::drawIcon().
 static const uint8_t FolderBitmap[200] = {
@@ -479,7 +503,7 @@ void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
   constexpr int kTitleLines = 3;
   constexpr int kTitleLineGap = 20;
   constexpr int kAuthorGap = 8;
-  constexpr int kProgressGap = 20;
+  constexpr int kProgressGap = 5;
   const auto titleLines = r.wrappedText(
       kInfoFont, title ? title : "", infoW, kTitleLines, EpdFontFamily::BOLD);
 
@@ -499,8 +523,9 @@ void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
                EpdFontFamily::REGULAR);
   }
 
-  // Progress starts 20px lower than the original V6 position.
-  const int progressY = infoY + 116;
+  // Keep progress close to the title/author block and reserve the lower
+  // portion of the card for the owner details.
+  const int progressY = infoY + 106;
   r.drawText(kInfoFont, infoX, progressY, "Tiến trình đọc", true,
              EpdFontFamily::BOLD);
 
@@ -515,7 +540,7 @@ void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
   const std::string pctText = std::to_string(pct) + "%";
   const int pctWidth =
       r.getTextWidth(kInfoFont, pctText.c_str(), EpdFontFamily::BOLD);
-  const int metricsY = barY + 22;
+  const int metricsY = barY + 10;
   r.drawText(kInfoFont, infoX, metricsY, pctText.c_str(), true,
              EpdFontFamily::BOLD);
 
@@ -588,8 +613,8 @@ void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
   const int tileY = y + headerH + 8;
   const int tileW = leftW - tileInset * 2;
   const int tileH = height - headerH - 16;
-  constexpr int coverW = 136;
-  constexpr int coverH = 210;
+  const int coverW = tileW - 12;
+  const int coverH = tileH - 12;
   const int coverX = tileX + (tileW - coverW) / 2;
   const int coverY = tileY + (tileH - coverH) / 2;
 
@@ -624,8 +649,8 @@ void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
                  book.title.c_str(), book.author.c_str(),
                  progressValid, progressPercent, 0, 0);
 
-    r.drawLine(infoX, y + 220, infoX + infoW, y + 220, 1, true);
-    drawOwner(r, infoX, y + 228, infoW, h);
+    r.drawLine(infoX, y + 250, infoX + infoW, y + 250, 1, true);
+    drawOwner(r, infoX, y + 258, infoW, h);
     return;
   }
 
@@ -633,8 +658,8 @@ void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
   drawBookInfo(r, infoX, y + 58, infoW,
                "Đọc sách mắt như đèn muôn năm", "Cao Bá Quát",
                true, 62, 173, 278);
-  r.drawLine(infoX, y + 220, infoX + infoW, y + 220, 1, true);
-  drawOwner(r, infoX, y + 228, infoW, h);
+  r.drawLine(infoX, y + 250, infoX + infoW, y + 250, 1, true);
+  drawOwner(r, infoX, y + 258, infoW, h);
 }
 // RoundedRaff Home menu: six approved bitmap icons, icon-only.
 // These are deliberately independent of CrossPoint's stock icon assets.
@@ -652,7 +677,7 @@ void drawHomeMenu(GfxRenderer& r, const HomeRenderContext& h) {
     switch (icon) {
       case Book: return BookBitmap;
       case Folder: return FolderBitmap;
-      case Recent: return RecentBitmap;
+      case Recent: return BookStackBitmap;
       case Library: return LibraryBitmap;
       case Transfer: return TransferBitmap;
       case Settings: return SettingsBitmap;

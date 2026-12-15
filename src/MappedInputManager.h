@@ -53,12 +53,15 @@ class MappedInputManager {
   void update(bool deferHomeButtonAction = false) const;
   bool powerSleepClick() const { return powerSleepFrame; }
   bool wasPowerSingleClick() const {
-    return powerSingleClickFrame || (wasReleased(Button::Power) && wasShortPowerReleased());
+    return powerSingleClickFrame ||
+           (!CrossPointSettings::hasPowerDoubleClick() && wasReleased(Button::Power) && wasShortPowerReleased());
   }
+  bool wasPowerDoubleClick() const { return powerDoubleClickFrame; }
   bool wasConfirmDoubleClick() const { return confirmDoubleClickFrame; }
   void resetPowerButtonInput() const {
     powerButtonClickInput.reset();
     powerSingleClickFrame = false;
+    powerDoubleClickFrame = false;
     powerSleepFrame = false;
     deferredPowerSleepFrame = false;
   }
@@ -189,12 +192,12 @@ class MappedInputManager {
   mutable HomeButtonInput homeButtonInput;
   mutable PowerButtonInput powerButtonInput;
   mutable PowerButtonClickInput powerButtonClickInput;
-  mutable bool confirmClickPending = false;
-  mutable uint32_t confirmClickAt = 0;
-  mutable bool powerSingleClickFrame = false;
+  mutable PowerButtonClickInput confirmButtonClickInput;
+  mutable bool confirmClickClassificationEnabled = false;
   mutable bool confirmSingleClickFrame = false;
   mutable bool confirmDoubleClickFrame = false;
-  mutable bool confirmReleaseDeferredFrame = false;
+  mutable bool powerSingleClickFrame = false;
+  mutable bool powerDoubleClickFrame = false;
   mutable bool powerSleepFrame = false;
   mutable bool deferredPowerSleepFrame = false;
   mutable HomeButtonAction homeAction = HomeButtonAction::Ignore;
