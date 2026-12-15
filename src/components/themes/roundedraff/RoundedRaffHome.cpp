@@ -418,7 +418,7 @@ void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
   constexpr int kTitleLines = 6;
   constexpr int kTitleLineGap = 20;
   constexpr int kAuthorGap = 8;
-  constexpr int kProgressGap = 20;
+  constexpr int kProgressGap = 28;
   const auto titleLines = r.wrappedText(
       kInfoFont, title ? title : "", infoW, kTitleLines, EpdFontFamily::BOLD);
 
