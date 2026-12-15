@@ -17,6 +17,7 @@ struct CalendarData {
   int minimumC = 0;
   int maximumC = 0;
   int humidityPercent = 0;
+  int weatherCode = -1;
   bool weatherValid = false;
   int countdownDays = 0;
   std::string countdownLabel;

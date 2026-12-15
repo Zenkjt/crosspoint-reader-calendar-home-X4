@@ -296,6 +296,10 @@ bool CalendarService::parseJson(const std::string& json, CalendarData& out) {
     parsed.minimumC = static_cast<int>(std::lround(weather["minimum_c"].as<float>()));
     parsed.maximumC = static_cast<int>(std::lround(weather["maximum_c"].as<float>()));
     parsed.humidityPercent = static_cast<int>(std::lround(weather["humidity_percent"].as<float>()));
+    if (weather["weather_code"].is<int>()) {
+      parsed.weatherCode = weather["weather_code"].as<int>();
+      if (parsed.weatherCode < 0 || parsed.weatherCode > 99) return false;
+    }
     if (parsed.temperatureC < -80 || parsed.temperatureC > 80 || parsed.feelsLikeC < -80 ||
         parsed.feelsLikeC > 80 || parsed.minimumC < -80 || parsed.minimumC > 80 ||
         parsed.maximumC < -80 || parsed.maximumC > 80 || parsed.humidityPercent < 0 ||
