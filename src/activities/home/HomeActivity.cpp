@@ -31,7 +31,9 @@
 
 int HomeActivity::getMenuItemCount() const {
   int count = 4;  // File Browser, Library, File transfer, Settings
-  if (!recentBooks.empty()) {
+  // RoundedRaff shows the latest book in its information card and resumes it
+  // with the physical Back key; it must not add hidden recent-book selector slots.
+  if (!recentBooks.empty() && SETTINGS.uiTheme != CrossPointSettings::ROUNDEDRAFF) {
     count += recentBooks.size();
   }
   if (slotItem() != HomeMenuItem::NONE) {
@@ -296,7 +298,7 @@ void HomeActivity::onEnter() {
     continueReadingProgress = loadBookProgress(recentBooks.front().path);
   }
 
-  const auto base = static_cast<int>(recentBooks.size());
+  const int base = SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF ? 0 : static_cast<int>(recentBooks.size());
   selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem());
 
   // Trigger first update
@@ -354,11 +356,12 @@ void HomeActivity::loop() {
   const auto& metrics = UITheme::getInstance().getMetrics();
 
   auto activateSelection = [this] {
-    if (selectorIndex < recentBooks.size()) {
+    const bool roundedRaff = SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF;
+    if (!roundedRaff && selectorIndex < recentBooks.size()) {
       onRecentBookSelected(recentBooks[selectorIndex].path);
       return;
     }
-    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());
+    const int menuIndex = selectorIndex - (roundedRaff ? 0 : static_cast<int>(recentBooks.size()));
     switch (indexToMenuItem(menuIndex, slotItem())) {
       case HomeMenuItem::FILE_BROWSER:
         onFileBrowserOpen();
@@ -482,8 +485,9 @@ void HomeActivity::loop() {
   }
 
   const int menuTop = metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset;
-  const int renderedMenuCount =
-      menuCount - (metrics.homeContinueReadingInMenu ? 0 : static_cast<int>(recentBooks.size()));
+  const int renderedMenuCount = SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF
+                                    ? menuCount
+                                    : menuCount - (metrics.homeContinueReadingInMenu ? 0 : static_cast<int>(recentBooks.size()));
   int menuRow = -1;
   // Row height from the theme, not the metrics table: RoundedRaff draws
   // font-derived rows and the touch grid must match the visuals exactly.
@@ -491,7 +495,8 @@ void HomeActivity::loop() {
   const auto menuTouch = mappedInput.rowTouch(menuRow, menuTop, menuRowHeight + metrics.menuSpacing, renderedMenuCount,
                                               0, INT32_MAX, menuRowHeight);
   if (menuTouch != MappedInputManager::RowTouch::None) {
-    int touchedIndex = menuRow + static_cast<int>(recentBooks.size());
+    int touchedIndex = menuRow + (SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF
+                                      ? 0 : static_cast<int>(recentBooks.size()));
     if (SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF && metrics.homeContinueReadingInMenu &&
         !recentBooks.empty()) {
       const int continueIndex = slotItem() == HomeMenuItem::NONE ? 2 : 3;
@@ -620,8 +625,9 @@ void HomeActivity::render(RenderLock&&) {
                  : selectorIndex - static_cast<int>(recentBooks.size()) +
                        ((selectorIndex - static_cast<int>(recentBooks.size()) >=
                          (slotItem() == HomeMenuItem::NONE ? 2 : 3)) ? 1 : 0))
-          : (metrics.homeContinueReadingInMenu ? selectorIndex
-                                               : selectorIndex - static_cast<int>(recentBooks.size())),
+          : (roundedRaff ? selectorIndex
+                     : (metrics.homeContinueReadingInMenu ? selectorIndex
+                                                           : selectorIndex - static_cast<int>(recentBooks.size()))),
       static_cast<int>(menuItems.size()),
       menuLabel,
       rowIcon,
