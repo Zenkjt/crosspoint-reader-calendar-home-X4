@@ -39,6 +39,9 @@ int HomeActivity::getMenuItemCount() const {
   if (slotItem() != HomeMenuItem::NONE) {
     count++;
   }
+  if (!recentBooks.empty() && SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF) {
+    ++count;  // Dedicated Continue button precedes the five navigation actions.
+  }
   return count;
 }
 
@@ -314,7 +317,9 @@ void HomeActivity::onEnter() {
     }
   }
 
-  const int base = SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF ? 0 : static_cast<int>(recentBooks.size());
+  const bool roundedRaffContinue = SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF && !recentBooks.empty();
+  const int base = SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF ? (roundedRaffContinue ? 1 : 0)
+                                                                        : static_cast<int>(recentBooks.size());
   selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem());
 
   // Trigger first update
@@ -373,11 +378,16 @@ void HomeActivity::loop() {
 
   auto activateSelection = [this] {
     const bool roundedRaff = SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF;
-    if (!roundedRaff && selectorIndex < recentBooks.size()) {
+    if (roundedRaff && !recentBooks.empty() && selectorIndex == 0) {
+      onRecentBookSelected(recentBooks.front().path);
+      return;
+    }
+    if (!roundedRaff && selectorIndex < static_cast<int>(recentBooks.size())) {
       onRecentBookSelected(recentBooks[selectorIndex].path);
       return;
     }
-    const int menuIndex = selectorIndex - (roundedRaff ? 0 : static_cast<int>(recentBooks.size()));
+    const int menuIndex = selectorIndex -
+                          (roundedRaff ? (!recentBooks.empty() ? 1 : 0) : static_cast<int>(recentBooks.size()));
     switch (indexToMenuItem(menuIndex, slotItem())) {
       case HomeMenuItem::FILE_BROWSER:
         onFileBrowserOpen();
@@ -513,14 +523,9 @@ void HomeActivity::loop() {
   if (menuTouch != MappedInputManager::RowTouch::None) {
     int touchedIndex = menuRow + (SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF
                                       ? 0 : static_cast<int>(recentBooks.size()));
-    if (SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF && metrics.homeContinueReadingInMenu &&
-        !recentBooks.empty()) {
-      const int continueIndex = slotItem() == HomeMenuItem::NONE ? 2 : 3;
-      if (menuRow == continueIndex) {
-        touchedIndex = 0;
-      } else if (menuRow > continueIndex) {
-        --touchedIndex;
-      }
+    if (SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF && !recentBooks.empty()) {
+      // The visible first icon is the dedicated Continue action.
+      touchedIndex = menuRow;
     } else if (metrics.homeContinueReadingInMenu) {
       touchedIndex = menuRow;
     }
@@ -600,23 +605,24 @@ void HomeActivity::render(RenderLock&&) {
   // Build menu items dynamically
   const bool roundedRaff = SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF;
   std::vector<const char*> menuItems = roundedRaff
-      ? std::vector<const char*>{tr(STR_LIBRARY), tr(STR_BROWSE_FILES), tr(STR_FILE_TRANSFER),
+      ? std::vector<const char*>{tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
                                  tr(STR_SETTINGS_TITLE)}
       : std::vector<const char*>{tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
                                  tr(STR_SETTINGS_TITLE)};
-  std::vector<UIIcon> menuIcons = roundedRaff ? std::vector<UIIcon>{Library, Folder, Transfer, Settings}
+  std::vector<UIIcon> menuIcons = roundedRaff ? std::vector<UIIcon>{Folder, Library, Transfer, Settings}
                                               : std::vector<UIIcon>{Folder, Library, Transfer, Settings};
 
   if (slotItem() != HomeMenuItem::NONE) {
-    menuItems.insert(menuItems.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));
-    menuIcons.insert(menuIcons.begin() + 2, hasPlugins ? Plugins :
-                     (roundedRaff ? Globe : Book));
+    menuItems.insert(menuItems.begin() + 2, slotItem() == HomeMenuItem::PLUGINS ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));
+    menuIcons.insert(menuIcons.begin() + 2, slotItem() == HomeMenuItem::PLUGINS ? Plugins : (roundedRaff ? Globe : Book));
   }
 
-  if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {
-    const size_t continueIndex = roundedRaff ? (slotItem() == HomeMenuItem::NONE ? 2 : 3) : 0;
-    menuItems.insert(menuItems.begin() + continueIndex, tr(STR_CONTINUE_READING));
-    menuIcons.insert(menuIcons.begin() + continueIndex, Book);
+  if (roundedRaff && !recentBooks.empty()) {
+    menuItems.insert(menuItems.begin(), tr(STR_CONTINUE_READING));
+    menuIcons.insert(menuIcons.begin(), Book);
+  } else if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {
+    menuItems.insert(menuItems.begin(), tr(STR_CONTINUE_READING));
+    menuIcons.insert(menuIcons.begin(), Book);
   }
 
   const Rect headerRect{0, metrics.topPadding, pageWidth, metrics.homeTopPadding - metrics.topPadding};
@@ -636,15 +642,9 @@ void HomeActivity::render(RenderLock&&) {
       metrics.homeContinueReadingInMenu && !recentBooks.empty() ? recentBooks[0].title.c_str() : nullptr,
       recentBooks,
       selectorIndex,
-      roundedRaff && metrics.homeContinueReadingInMenu && !recentBooks.empty()
-          ? (selectorIndex < static_cast<int>(recentBooks.size())
-                 ? (slotItem() == HomeMenuItem::NONE ? 2 : 3)
-                 : selectorIndex - static_cast<int>(recentBooks.size()) +
-                       ((selectorIndex - static_cast<int>(recentBooks.size()) >=
-                         (slotItem() == HomeMenuItem::NONE ? 2 : 3)) ? 1 : 0))
-          : (roundedRaff ? selectorIndex
-                     : (metrics.homeContinueReadingInMenu ? selectorIndex
-                                                           : selectorIndex - static_cast<int>(recentBooks.size()))),
+      roundedRaff ? selectorIndex
+                  : (metrics.homeContinueReadingInMenu ? selectorIndex
+                                                        : selectorIndex - static_cast<int>(recentBooks.size())),
       static_cast<int>(menuItems.size()),
       menuLabel,
       rowIcon,

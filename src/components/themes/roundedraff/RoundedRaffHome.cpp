@@ -26,6 +26,7 @@ constexpr int kMenuRadius = 12;
 // against its actual rendered width before drawing.
 constexpr int kHeadingFont = UI_12_FONT_ID;
 constexpr int kInfoFont = SMALL_FONT_ID;
+constexpr int kBookFont = UI_10_FONT_ID;
 constexpr int kSmallFont = SMALL_FONT_ID;
 constexpr int kGuideFontId = SMALL_FONT_ID;
 
@@ -516,19 +517,21 @@ void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
                   bool progressValid, int percentage,
                   int currentPage, int totalPages) {
   constexpr int kTitleLines = 3;
-  constexpr int kTitleLineGap = 20;
+  constexpr int kTitleLineGap = 22;
   constexpr int kAuthorGap = 7;
-  constexpr int kProgressGap = 14;
+  constexpr int kAuthorLineAdvance = 19;
+  constexpr int kProgressGap = 19;
+  constexpr int kProgressLabelToBar = 21;
   constexpr int kBarHeight = 8;
-  constexpr int kMetricGap = 13;
+  constexpr int kMetricGap = 18;
 
   const auto titleLines = r.wrappedText(
-      kInfoFont, title ? title : "", infoW, kTitleLines, EpdFontFamily::BOLD);
+      kBookFont, title ? title : "", infoW, kTitleLines, EpdFontFamily::BOLD);
   int cursorY = infoY;
   for (const auto& line : titleLines) {
     const std::string safe =
-        r.truncatedText(kInfoFont, line.c_str(), infoW, EpdFontFamily::BOLD);
-    r.drawText(kInfoFont, infoX, cursorY, safe.c_str(), true,
+        r.truncatedText(kBookFont, line.c_str(), infoW, EpdFontFamily::BOLD);
+    r.drawText(kBookFont, infoX, cursorY, safe.c_str(), true,
                EpdFontFamily::BOLD);
     cursorY += kTitleLineGap;
   }
@@ -536,37 +539,37 @@ void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
   if (author && *author) {
     cursorY += kAuthorGap;
     const std::string safeAuthor =
-        r.truncatedText(kInfoFont, author, infoW, EpdFontFamily::BOLD);
-    r.drawText(kInfoFont, infoX, cursorY, safeAuthor.c_str(), true,
+        r.truncatedText(kBookFont, author, infoW, EpdFontFamily::BOLD);
+    r.drawText(kBookFont, infoX, cursorY, safeAuthor.c_str(), true,
                EpdFontFamily::BOLD);
-    cursorY += 18;
+    cursorY += kAuthorLineAdvance;
   }
 
   // Progress is anchored to the actual title/author height, never to a fixed
   // Y coordinate. This prevents overlap when a title wraps to three lines.
   const int progressY = cursorY + kProgressGap;
-  r.drawText(kInfoFont, infoX, progressY, "Tiến trình đọc", true,
+  r.drawText(kBookFont, infoX, progressY, "Tiến trình đọc", true,
              EpdFontFamily::BOLD);
   if (!progressValid) return;
 
   const int pct = std::clamp(percentage, 0, 100);
-  const int barY = progressY + 18;
+  const int barY = progressY + kProgressLabelToBar;
   r.drawRoundedRect(infoX, barY, infoW, kBarHeight, 1, 4, true);
   const int fillW = std::max(1, (infoW - 2) * pct / 100);
   r.fillRoundedRect(infoX + 1, barY + 1, fillW, kBarHeight - 2, 1, Color::Black);
 
   const std::string pctText = std::to_string(pct) + "%";
   const int metricsY = barY + kMetricGap;
-  r.drawText(kInfoFont, infoX, metricsY, pctText.c_str(), true,
+  r.drawText(kBookFont, infoX, metricsY, pctText.c_str(), true,
              EpdFontFamily::BOLD);
 
   if (currentPage > 0 && totalPages > 0) {
     const std::string pages = std::to_string(currentPage) + " / " +
                               std::to_string(totalPages) + " trang";
-    const int pageWidth = r.getTextWidth(kInfoFont, pages.c_str(), EpdFontFamily::BOLD);
-    const int pctWidth = r.getTextWidth(kInfoFont, pctText.c_str(), EpdFontFamily::BOLD);
+    const int pageWidth = r.getTextWidth(kBookFont, pages.c_str(), EpdFontFamily::BOLD);
+    const int pctWidth = r.getTextWidth(kBookFont, pctText.c_str(), EpdFontFamily::BOLD);
     if (pageWidth + pctWidth + 8 <= infoW) {
-      r.drawText(kInfoFont, infoX + infoW - pageWidth, metricsY,
+      r.drawText(kBookFont, infoX + infoW - pageWidth, metricsY,
                  pages.c_str(), true, EpdFontFamily::BOLD);
     }
   }

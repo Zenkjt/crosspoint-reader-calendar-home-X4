@@ -25,9 +25,9 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
   // Classify the configured physical Confirm key separately from Power.
   // A pending first tap is withheld from normal navigation until the 500 ms
   // window expires; a second tap is consumed as the Calendar refresh gesture.
-  confirmClickClassificationEnabled =
-      CrossPointSettings::hasPowerDoubleClick() &&
-      SETTINGS.frontButtonConfirm != HalGPIO::BTN_POWER;
+  // Confirm double-click is independent of the Power-button double-click
+  // capability/setting. It is available whenever Confirm is a distinct key.
+  confirmClickClassificationEnabled = SETTINGS.frontButtonConfirm != HalGPIO::BTN_POWER;
   confirmSingleClickFrame = false;
   confirmDoubleClickFrame = false;
   if (confirmClickClassificationEnabled) {

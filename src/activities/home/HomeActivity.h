@@ -20,10 +20,12 @@ class HomeActivity final : public Activity {
   bool firstRenderDone = false;
   bool hasOpdsServers = false;
   bool hasPlugins = false;
-  // The home "library" slot (index 2) shows Plugins while the plugin system is
-  // enabled, otherwise OPDS when a server is configured. NONE hides the slot.
-  // NetworkModeSelectionActivity lists OPDS in exactly the other cases.
+  // RoundedRaff exposes only configured OPDS in its fourth menu position.
+  // Other themes retain the existing Plugins-first slot policy.
   HomeMenuItem slotItem() const {
+    if (SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF) {
+      return hasOpdsServers ? HomeMenuItem::OPDS_BROWSER : HomeMenuItem::NONE;
+    }
     if (hasPlugins) return HomeMenuItem::PLUGINS;
     return hasOpdsServers ? HomeMenuItem::OPDS_BROWSER : HomeMenuItem::NONE;
   }
@@ -48,12 +50,12 @@ class HomeActivity final : public Activity {
   const HomeMenuItem initialMenuItem;
   const bool cleanInitialRefresh;
 
-  // RoundedRaff places Library first and the optional OPDS/Plugins slot third.
-  // Other themes retain the upstream menu order and selection mapping.
+  // RoundedRaff menu order is Continue, Browse, Library, optional OPDS/Plugins,
+  // Transfer, Settings. Continue is inserted by HomeActivity when a recent book exists.
   static int menuItemToIndex(HomeMenuItem item, HomeMenuItem slot) {
     if (SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF) {
-      if (item == HomeMenuItem::LIBRARY) return 0;
-      if (item == HomeMenuItem::FILE_BROWSER) return 1;
+      if (item == HomeMenuItem::FILE_BROWSER) return 0;
+      if (item == HomeMenuItem::LIBRARY) return 1;
       if (slot != HomeMenuItem::NONE && item == slot) return 2;
       if (item == HomeMenuItem::PLUGINS) return 0;
       if (item == HomeMenuItem::FILE_TRANSFER || item == HomeMenuItem::OPDS_BROWSER)
@@ -78,8 +80,8 @@ class HomeActivity final : public Activity {
 
   static HomeMenuItem indexToMenuItem(int idx, HomeMenuItem slot) {
     if (SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF) {
-      if (idx == 0) return HomeMenuItem::LIBRARY;
-      if (idx == 1) return HomeMenuItem::FILE_BROWSER;
+      if (idx == 0) return HomeMenuItem::FILE_BROWSER;
+      if (idx == 1) return HomeMenuItem::LIBRARY;
       if (slot != HomeMenuItem::NONE && idx == 2) return slot;
       if (idx == (slot == HomeMenuItem::NONE ? 2 : 3)) return HomeMenuItem::FILE_TRANSFER;
       if (idx == (slot == HomeMenuItem::NONE ? 3 : 4)) return HomeMenuItem::SETTINGS_MENU;
