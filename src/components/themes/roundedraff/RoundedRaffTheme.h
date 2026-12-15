@@ -40,7 +40,7 @@ constexpr ThemeMetrics values = {.batteryWidth = 15,
                                  .homeCoverHeight = 300,
                                  .homeCoverTileHeight = 325,
                                  .homeRecentBooksCount = 1,
-                                 .homeContinueReadingInMenu = true,
+                                 .homeContinueReadingInMenu = false,
                                  .homeMenuTopOffset = 20,
                                  .buttonHintsHeight = 40,
                                  .sideButtonHintsWidth = 30,
@@ -92,6 +92,8 @@ class RoundedRaffTheme : public BaseTheme {
                       const std::function<std::string(int index)>& buttonLabel,
                       const std::function<UIIcon(int index)>& rowIcon) const override;
   void drawHome(GfxRenderer& renderer, const HomeRenderContext& home) const override;
+  // The Home card renders the cover at 210 px; generate/cache at the same size.
+  int homeCoverThumbHeight(const GfxRenderer&) const override { return 210; }
   void drawTextField(const GfxRenderer& renderer, Rect rect, int textWidth, bool cursorMode = false,
                      int contentStartX = 0, int contentWidth = 0) const override;
   void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
