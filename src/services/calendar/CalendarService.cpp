@@ -11,9 +11,12 @@
 #include <utility>
 
 #include "network/HttpDownloader.h"
+#include "WifiCredentialStore.h"
 
 namespace {
 constexpr char MODULE[] = "CAL";
+constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 6000;
+constexpr uint32_t WIFI_POLL_INTERVAL_MS = 100;
 constexpr char CACHE_TEMP_PATH[] = "/.crosspoint/calendar.json.tmp";
 constexpr size_t MAX_DATE_LENGTH = 10;
 constexpr size_t MAX_WEEKDAY_TEXT_LENGTH = 20;
@@ -68,8 +71,90 @@ CalendarService& CalendarService::instance() {
 }
 
 bool CalendarService::refresh() {
+  // Home can refresh before WifiSelectionActivity has loaded the credential
+  // store, so reload persistent credentials before opening a session.
+  if (WIFI_STORE.loadFromFile()) {
+    LOG_DBG(MODULE, "Loaded saved WiFi credentials for calendar refresh");
+  } else {
+    LOG_DBG(MODULE, "No saved WiFi credential file for calendar refresh");
+  }
+
+  // Reuse an existing Wi-Fi connection. Otherwise, temporarily connect using
+  // the last successful saved network first, then try the remaining entries.
+  bool ownsWifiSession = false;
+  std::string connectedCredentialSsid;
+
   if (WiFi.status() != WL_CONNECTED) {
-    LOG_DBG(MODULE, "Calendar refresh skipped: Wi-Fi is not connected");
+    const std::string lastSsid = WIFI_STORE.getLastConnectedSsid();
+    const size_t credentialCount = WIFI_STORE.getCredentialCount();
+
+    if (!lastSsid.empty()) {
+      const auto lastCredential = WIFI_STORE.findCredential(lastSsid);
+      if (lastCredential) {
+        const auto& credential = *lastCredential;
+        ownsWifiSession = true;
+        WiFi.persistent(false);
+        WiFi.disconnect(false);
+        WiFi.mode(WIFI_STA);
+        WiFi.begin(credential.ssid.c_str(), credential.password.c_str());
+        LOG_DBG(MODULE, "Trying saved WiFi: %s", credential.ssid.c_str());
+
+        const unsigned long started = millis();
+        while (WiFi.status() != WL_CONNECTED &&
+               millis() - started < WIFI_CONNECT_TIMEOUT_MS) {
+          delay(WIFI_POLL_INTERVAL_MS);
+        }
+
+        if (WiFi.status() == WL_CONNECTED) {
+          connectedCredentialSsid = credential.ssid;
+        }
+      }
+    }
+
+    // If the last-connected entry is missing or stale, try the other saved
+    // credentials in their stored order.
+    if (WiFi.status() != WL_CONNECTED) {
+      for (size_t i = 0; i < credentialCount; ++i) {
+        const auto credential = WIFI_STORE.getCredentialAt(i);
+        if (!credential || credential->ssid == lastSsid) continue;
+
+        ownsWifiSession = true;
+        WiFi.persistent(false);
+        WiFi.disconnect(false);
+        WiFi.mode(WIFI_STA);
+        WiFi.begin(credential->ssid.c_str(), credential->password.c_str());
+        LOG_DBG(MODULE, "Trying saved WiFi: %s", credential->ssid.c_str());
+
+        const unsigned long started = millis();
+        while (WiFi.status() != WL_CONNECTED &&
+               millis() - started < WIFI_CONNECT_TIMEOUT_MS) {
+          delay(WIFI_POLL_INTERVAL_MS);
+        }
+
+        if (WiFi.status() == WL_CONNECTED) {
+          connectedCredentialSsid = credential->ssid;
+          break;
+        }
+      }
+    }
+
+    if (credentialCount == 0) {
+      LOG_DBG(MODULE, "No saved WiFi credentials for calendar refresh");
+    }
+  }
+
+  // Do not disconnect Wi-Fi if it was already connected before this refresh.
+  const auto cleanupOwnedWifi = [&ownsWifiSession]() {
+    if (ownsWifiSession) {
+      WiFi.disconnect(true);
+      WiFi.mode(WIFI_OFF);
+      LOG_DBG(MODULE, "WiFi disabled after calendar refresh session");
+    }
+  };
+
+  if (WiFi.status() != WL_CONNECTED) {
+    LOG_ERR(MODULE, "Calendar refresh failed: no saved WiFi network connected");
+    cleanupOwnedWifi();
     return false;
   }
 
@@ -78,6 +163,7 @@ bool CalendarService::refresh() {
       heap.largestBlockBytes < HttpDownloader::MIN_TLS_MAX_ALLOC) {
     LOG_ERR(MODULE, "Calendar refresh skipped: TLS heap too low (free=%u, max=%u)",
             static_cast<unsigned>(heap.freeBytes), static_cast<unsigned>(heap.largestBlockBytes));
+    cleanupOwnedWifi();
     return false;
   }
 
@@ -99,15 +185,23 @@ bool CalendarService::refresh() {
     } else {
       LOG_ERR(MODULE, "Calendar fetch failed (HTTP status %d)", HttpDownloader::lastStatus());
     }
+    cleanupOwnedWifi();
     return false;
   }
 
   if (!acceptJson(json)) {
     LOG_ERR(MODULE, "Calendar server returned an invalid payload");
+    cleanupOwnedWifi();
     return false;
   }
 
+  if (!connectedCredentialSsid.empty() &&
+      connectedCredentialSsid != WIFI_STORE.getLastConnectedSsid()) {
+    WIFI_STORE.setLastConnectedSsid(connectedCredentialSsid);
+  }
+
   LOG_INF(MODULE, "Calendar refreshed for %s", currentData.date.c_str());
+  cleanupOwnedWifi();
   return true;
 }
 
