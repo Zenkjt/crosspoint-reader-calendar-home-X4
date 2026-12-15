@@ -293,9 +293,22 @@ void HomeActivity::onEnter() {
                        : slot == HomeMenuItem::OPDS_BROWSER ? CoverGridHomeUi::SlotTab::OPDS
                                                             : CoverGridHomeUi::SlotTab::NONE,
                        hasContinueReading);
-  } else if (hasContinueReading &&
-             (SETTINGS.uiTheme == CrossPointSettings::LYRA || SETTINGS.uiTheme == CrossPointSettings::COVER_GRID)) {
-    continueReadingProgress = loadBookProgress(recentBooks.front().path);
+  } else {
+    // RoundedRaff uses the standard HomeActivity cover loader. Resolve the
+    // thumbnail path before loadRecentCovers() runs; otherwise an empty
+    // RecentBook::coverBmpPath prevents thumbnail generation.
+    if (SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF) {
+      resolveGridCoverPaths();
+    }
+
+    // The RoundedRaff information card also displays the featured book's
+    // reading progress. Previously this was loaded only for Lyra/Cover Grid.
+    if (hasContinueReading &&
+        (SETTINGS.uiTheme == CrossPointSettings::LYRA ||
+         SETTINGS.uiTheme == CrossPointSettings::COVER_GRID ||
+         SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF)) {
+      continueReadingProgress = loadBookProgress(recentBooks.front().path);
+    }
   }
 
   const int base = SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF ? 0 : static_cast<int>(recentBooks.size());
