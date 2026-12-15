@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include "RecentBooksStore.h"
+#include "services/calendar/CalendarData.h"
 #include "components/UITheme.h"
 #include "components/icons/cover.h"
 #include "fontIds.h"
@@ -25,8 +26,177 @@ constexpr int kMenuRadius = 12;
 // against its actual rendered width before drawing.
 constexpr int kHeadingFont = UI_12_FONT_ID;
 constexpr int kInfoFont = SMALL_FONT_ID;
+constexpr int kBookFont = UI_10_FONT_ID;
 constexpr int kSmallFont = SMALL_FONT_ID;
 constexpr int kGuideFontId = SMALL_FONT_ID;
+
+// 40x40 upright sun glyph; pre-rotated for GfxRenderer::drawIcon().
+static const uint8_t WeatherSunBitmap[200] = {
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xF3, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xF3, 0xFF, 0xFF, 0xFF, 0xFF, 0xF3, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xF3, 0xFF, 0xFF, 0xFF, 0xEF, 0xF3, 0xFF, 0xBF,
+  0xFF, 0xC7, 0xF3, 0xFF, 0x1F, 0xFF, 0x8F, 0xF3, 0xFE, 0x3F,
+  0xFF, 0x1F, 0xF3, 0xFC, 0x7F, 0xFE, 0x3F, 0xFF, 0xF8, 0xFF,
+  0xFF, 0x7F, 0xFF, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xC1, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x7F, 0xFF,
+  0xFF, 0xFE, 0x3E, 0x3F, 0xFF, 0xFF, 0xFC, 0x7F, 0x1F, 0xFF,
+  0xFF, 0xFC, 0xFF, 0x9F, 0xFF, 0xFF, 0xF9, 0xFF, 0xCF, 0xFF,
+  0xC0, 0x39, 0xFF, 0xCE, 0x01, 0xC0, 0x39, 0xFF, 0xCE, 0x01,
+  0xFF, 0xF9, 0xFF, 0xCF, 0xFF, 0xFF, 0xF9, 0xFF, 0xCF, 0xFF,
+  0xFF, 0xFC, 0xFF, 0x9F, 0xFF, 0xFF, 0xFC, 0x7F, 0x1F, 0xFF,
+  0xFF, 0xFE, 0x3E, 0x3F, 0xFF, 0xFF, 0xFF, 0x00, 0x7F, 0xFF,
+  0xFF, 0xFF, 0xC1, 0xFF, 0xFF, 0xFF, 0xEF, 0xFF, 0xFF, 0xBF,
+  0xFF, 0xC7, 0xFF, 0xFF, 0x1F, 0xFF, 0x8F, 0xFF, 0xFE, 0x3F,
+  0xFF, 0x1F, 0xF3, 0xFC, 0x7F, 0xFE, 0x3F, 0xF3, 0xF8, 0xFF,
+  0xFF, 0x7F, 0xF3, 0xFD, 0xFF, 0xFF, 0xFF, 0xF3, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xF3, 0xFF, 0xFF, 0xFF, 0xFF, 0xF3, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xF3, 0xFF, 0xFF, 0xFF, 0xFF, 0xF3, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+};
+
+// 40x40 upright partly-cloudy glyph; pre-rotated for GfxRenderer::drawIcon().
+static const uint8_t WeatherPartlyBitmap[200] = {
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFE, 0x3F, 0xFF, 0xFF, 0xFF, 0xF8, 0x3F, 0xFF,
+  0xFF, 0xFF, 0xE1, 0xF9, 0xFF, 0xFF, 0xFF, 0xC7, 0xF9, 0xFF,
+  0xFF, 0xFF, 0x8F, 0xF9, 0xFF, 0xFF, 0xFF, 0x9F, 0xF9, 0xFF,
+  0xFF, 0xFF, 0x3F, 0x89, 0xFF, 0xFF, 0xFF, 0x3E, 0x09, 0xFF,
+  0xEF, 0xFE, 0x3C, 0x79, 0xFF, 0xC7, 0xFE, 0x79, 0xF9, 0xFF,
+  0xE3, 0xFE, 0x71, 0xF9, 0xFF, 0xF1, 0xC0, 0x73, 0xF9, 0xFF,
+  0xFB, 0x00, 0x27, 0xF9, 0xFF, 0xFE, 0x3E, 0x07, 0xF9, 0xFF,
+  0xFC, 0x7E, 0x07, 0xF9, 0xFF, 0xF8, 0xFE, 0x07, 0xF9, 0xFF,
+  0xF9, 0xFF, 0x07, 0xF9, 0xFF, 0xF3, 0xFF, 0x03, 0xF9, 0xFF,
+  0xF3, 0xFF, 0x83, 0xF9, 0xFF, 0x03, 0xFF, 0x83, 0xF9, 0xFF,
+  0x03, 0xFF, 0xC3, 0xF9, 0xFF, 0xF3, 0xFF, 0xC1, 0xF9, 0xFF,
+  0xF3, 0xFF, 0xE0, 0x39, 0xFF, 0xF9, 0xFF, 0xE6, 0x39, 0xFF,
+  0xF8, 0xFF, 0xC7, 0xF9, 0xFF, 0xFC, 0x7F, 0x83, 0xF9, 0xFF,
+  0xFE, 0x3F, 0x11, 0xF9, 0xFF, 0xFB, 0x00, 0x39, 0xF9, 0xFF,
+  0xF1, 0xC0, 0xFC, 0x7F, 0xFF, 0xE3, 0xF3, 0xFE, 0x0F, 0xFF,
+  0xF7, 0xF3, 0xFF, 0x8F, 0xFF, 0xFF, 0xF3, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xF3, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+};
+
+// 40x40 upright cloud glyph; pre-rotated for GfxRenderer::drawIcon().
+static const uint8_t WeatherCloudBitmap[200] = {
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xF8, 0x7F, 0xFF,
+  0xFF, 0xFF, 0xE0, 0x7F, 0xFF, 0xFF, 0xFF, 0x87, 0xFF, 0xFF,
+  0xFF, 0xFF, 0x1F, 0xFF, 0xFF, 0xFF, 0xFE, 0x3F, 0xFC, 0xFF,
+  0xFF, 0xFE, 0x7F, 0xFC, 0xFF, 0xFF, 0xFC, 0x7F, 0xFC, 0xFF,
+  0xFF, 0xF8, 0x3F, 0xFC, 0xFF, 0xFF, 0xF0, 0xFF, 0xFC, 0xFF,
+  0xFF, 0xC4, 0xFF, 0xFC, 0xFF, 0xFF, 0x8C, 0xFF, 0xFC, 0xFF,
+  0xFF, 0x9E, 0x7F, 0xFC, 0xFF, 0xFF, 0x3E, 0x3F, 0xFC, 0xFF,
+  0xFF, 0x3F, 0x1F, 0xFC, 0xFF, 0xFE, 0x7F, 0x87, 0xFC, 0xFF,
+  0xFE, 0x7F, 0xE1, 0xFC, 0xFF, 0xFE, 0x7F, 0xF9, 0xFC, 0xFF,
+  0xFE, 0x7F, 0xFF, 0xFC, 0xFF, 0xFE, 0x7F, 0xFF, 0xFC, 0xFF,
+  0xFF, 0x3E, 0x7F, 0xFC, 0xFF, 0xFF, 0x3E, 0x7F, 0xFC, 0xFF,
+  0xFF, 0x9C, 0xFF, 0xFC, 0xFF, 0xFF, 0x8C, 0xFF, 0xFC, 0xFF,
+  0xFF, 0xC4, 0xFF, 0xFC, 0xFF, 0xFF, 0xF0, 0xFF, 0xFC, 0xFF,
+  0xFF, 0xF8, 0x0F, 0xFC, 0xFF, 0xFF, 0xFC, 0x0F, 0xFC, 0xFF,
+  0xFF, 0xFE, 0x7F, 0xFC, 0xFF, 0xFF, 0xFE, 0x7F, 0xFC, 0xFF,
+  0xFF, 0xFF, 0x3F, 0xFC, 0xFF, 0xFF, 0xFF, 0x9F, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xC3, 0xFF, 0xFF, 0xFF, 0xFF, 0xE0, 0x7F, 0xFF,
+  0xFF, 0xFF, 0xF8, 0x7F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+};
+
+// 40x40 upright fog glyph; pre-rotated for GfxRenderer::drawIcon().
+static const uint8_t WeatherFogBitmap[200] = {
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xF9, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xF9, 0xFF, 0xFF, 0xFF, 0xFF, 0xF9, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xF9, 0xFF, 0xFF, 0xF8, 0xFE, 0x79, 0xFF,
+  0xFF, 0xC0, 0xFE, 0x79, 0xE7, 0xFF, 0x87, 0xFE, 0x79, 0xE7,
+  0xFF, 0x1F, 0xFE, 0x79, 0xE7, 0xFE, 0x7F, 0xFE, 0x79, 0xE7,
+  0xFC, 0xFF, 0xFE, 0x79, 0xE7, 0xFC, 0xFF, 0xFE, 0x79, 0xE7,
+  0xF9, 0xFF, 0xFE, 0x79, 0xE7, 0xF9, 0xFF, 0xFE, 0x79, 0xE7,
+  0xF3, 0xFF, 0xFE, 0x79, 0xE7, 0xF3, 0xFF, 0xFE, 0x79, 0xE7,
+  0xF3, 0xFF, 0xFE, 0x79, 0xE7, 0xF3, 0xFF, 0xFE, 0x79, 0xE7,
+  0xF3, 0xFF, 0xFE, 0x79, 0xE7, 0xF3, 0xFF, 0xFE, 0x79, 0xE7,
+  0xF3, 0xFF, 0xFE, 0x79, 0xE7, 0xF9, 0xFF, 0xFE, 0x79, 0xE7,
+  0xF9, 0xFF, 0xFE, 0x79, 0xE7, 0xFC, 0xFF, 0xFE, 0x79, 0xE7,
+  0xFC, 0xFF, 0xFE, 0x79, 0xE7, 0xFE, 0x7F, 0xFE, 0x79, 0xE7,
+  0xFF, 0x1F, 0xFE, 0x79, 0xE7, 0xFF, 0x87, 0xFE, 0x79, 0xE7,
+  0xFF, 0xC0, 0xFE, 0x79, 0xE7, 0xFF, 0xF8, 0xFE, 0x79, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xF9, 0xFF, 0xFF, 0xFF, 0xFF, 0xF9, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xF9, 0xFF, 0xFF, 0xFF, 0xFF, 0xF9, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+};
+
+// 40x40 upright rain glyph; pre-rotated for GfxRenderer::drawIcon().
+static const uint8_t WeatherRainBitmap[200] = {
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFC, 0x7F, 0xFF, 0xFF,
+  0xFF, 0xE0, 0x7F, 0xFF, 0xFF, 0xFF, 0xC3, 0xFF, 0xFF, 0xFF,
+  0xFF, 0x8F, 0xFF, 0xFF, 0xFF, 0xFF, 0x1F, 0xFF, 0x3F, 0xFF,
+  0xFF, 0x1F, 0xFF, 0x3F, 0xFF, 0xFE, 0x1F, 0xFF, 0x3F, 0xFF,
+  0xF8, 0x3F, 0xFF, 0x39, 0xFF, 0xF0, 0x7F, 0xFF, 0x38, 0x7F,
+  0xE6, 0x7F, 0xFF, 0x3E, 0x1F, 0xCE, 0x7F, 0xFF, 0x3F, 0x87,
+  0x9F, 0x3F, 0xFF, 0x3F, 0xE7, 0x9F, 0x1F, 0xFF, 0x3F, 0xFF,
+  0x3F, 0x8F, 0xFF, 0x3F, 0xFF, 0x3F, 0xC3, 0xFF, 0x3F, 0xFF,
+  0x3F, 0xE0, 0xFF, 0x3F, 0xFF, 0x3F, 0xFD, 0xFF, 0x39, 0xFF,
+  0x3F, 0xFF, 0xFF, 0x38, 0x7F, 0x3F, 0xFF, 0xFF, 0x3E, 0x1F,
+  0x99, 0xFF, 0xFF, 0x3F, 0x87, 0x99, 0xFF, 0xFF, 0x3F, 0xE7,
+  0xC3, 0xFF, 0xFF, 0x3F, 0xFF, 0xE3, 0xFF, 0xFF, 0x3F, 0xFF,
+  0xF1, 0xFF, 0xFF, 0x3F, 0xFF, 0xF0, 0x3F, 0xFF, 0x3F, 0xFF,
+  0xF2, 0x03, 0xFF, 0x39, 0xFF, 0xF3, 0xC3, 0xFF, 0x38, 0x7F,
+  0xF9, 0xFF, 0xFF, 0x3E, 0x1F, 0xF8, 0xFF, 0xFF, 0x3F, 0x87,
+  0xFC, 0xFF, 0xFF, 0x3F, 0xE7, 0xFE, 0x3F, 0xFF, 0x3F, 0xFF,
+  0xFF, 0x0F, 0xFF, 0xFF, 0xFF, 0xFF, 0xC0, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xF0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+};
+
+// 40x40 upright snow glyph; pre-rotated for GfxRenderer::drawIcon().
+static const uint8_t WeatherSnowBitmap[200] = {
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFC, 0x7F, 0xFF, 0xFF,
+  0xFF, 0xE0, 0x7F, 0xFF, 0xFF, 0xFF, 0xC3, 0xFF, 0xFF, 0xFF,
+  0xFF, 0x8F, 0xFF, 0xFF, 0xFF, 0xFF, 0x1F, 0xFF, 0x3F, 0xFF,
+  0xFF, 0x1F, 0xFF, 0x3F, 0x7F, 0xFE, 0x1F, 0xFF, 0x3D, 0x5F,
+  0xF8, 0x3F, 0xFF, 0x3E, 0x3F, 0xF0, 0x7F, 0xFF, 0x38, 0x0F,
+  0xE6, 0x7F, 0xFF, 0x3E, 0x3F, 0xCE, 0x7F, 0xFF, 0x3D, 0x5F,
+  0x9F, 0x3F, 0xFF, 0x3F, 0x7F, 0x9F, 0x1F, 0xFF, 0x3F, 0xFF,
+  0x3F, 0x8F, 0xFF, 0x3F, 0xFF, 0x3F, 0xC3, 0xFF, 0x3F, 0x7F,
+  0x3F, 0xE0, 0xFF, 0x3D, 0x5F, 0x3F, 0xFD, 0xFF, 0x3E, 0x3F,
+  0x3F, 0xFF, 0xFF, 0x38, 0x0F, 0x3F, 0xFF, 0xFF, 0x3E, 0x3F,
+  0x99, 0xFF, 0xFF, 0x3D, 0x5F, 0x99, 0xFF, 0xFF, 0x3F, 0x7F,
+  0xC3, 0xFF, 0xFF, 0x3F, 0xFF, 0xE3, 0xFF, 0xFF, 0x3F, 0xFF,
+  0xF1, 0xFF, 0xFF, 0x3F, 0x7F, 0xF0, 0x3F, 0xFF, 0x3D, 0x5F,
+  0xF2, 0x03, 0xFF, 0x3E, 0x3F, 0xF3, 0xC3, 0xFF, 0x38, 0x0F,
+  0xF9, 0xFF, 0xFF, 0x3E, 0x3F, 0xF8, 0xFF, 0xFF, 0x3D, 0x5F,
+  0xFC, 0xFF, 0xFF, 0x3F, 0x7F, 0xFE, 0x3F, 0xFF, 0x3F, 0xFF,
+  0xFF, 0x0F, 0xFF, 0xFF, 0xFF, 0xFF, 0xC0, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xF0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+};
+
+// 40x40 upright storm glyph; pre-rotated for GfxRenderer::drawIcon().
+static const uint8_t WeatherStormBitmap[200] = {
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xF1, 0xFF, 0xFF, 0xFF,
+  0xFF, 0x81, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F, 0xFF, 0xFF, 0xFF,
+  0xFE, 0x3F, 0xFF, 0xFF, 0xFF, 0xFC, 0x7F, 0xFC, 0xFF, 0xFF,
+  0xFC, 0xBF, 0xFC, 0xFF, 0xFF, 0xF8, 0x1F, 0xFC, 0xFF, 0xFF,
+  0xF8, 0x7F, 0xFC, 0xFF, 0xFF, 0xF1, 0xFF, 0xFC, 0xFF, 0xFF,
+  0xE1, 0xFF, 0xFC, 0xF7, 0xFF, 0xC9, 0xFF, 0xFC, 0xF3, 0xFF,
+  0x9C, 0xFF, 0xFC, 0xF1, 0xFF, 0x9C, 0x7F, 0xFC, 0xF0, 0xFF,
+  0x3E, 0x3F, 0xFC, 0xF0, 0x7F, 0x3F, 0x0F, 0xFC, 0xF0, 0x3F,
+  0x3F, 0x83, 0xFC, 0xF0, 0x1F, 0x3F, 0xF7, 0xFC, 0x00, 0x0F,
+  0x3F, 0xFF, 0xFC, 0x00, 0x07, 0x3F, 0xFF, 0xFC, 0x80, 0x03,
+  0x87, 0xFF, 0xFC, 0xE0, 0x31, 0x87, 0xFF, 0xFC, 0xF0, 0x3C,
+  0xCF, 0xFF, 0xFC, 0xF8, 0x3F, 0xC7, 0xFF, 0xFC, 0xFC, 0x3F,
+  0xC1, 0xFF, 0xFC, 0xFF, 0x3F, 0xC8, 0x7F, 0xFC, 0xFF, 0xBF,
+  0xCC, 0x07, 0xFC, 0xFF, 0xFF, 0xCF, 0x87, 0xFC, 0xFF, 0xFF,
+  0xE7, 0xFF, 0xFC, 0xFF, 0xFF, 0xE3, 0xFF, 0xFC, 0xFF, 0xFF,
+  0xF3, 0xFF, 0xFC, 0xFF, 0xFF, 0xF8, 0xFF, 0xFC, 0xFF, 0xFF,
+  0xFC, 0x3F, 0xFF, 0xFF, 0xFF, 0xFF, 0x03, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xC3, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+};
 
 // BookBitmap: 40x40 monochrome bitmap derived from the approved RoundedRaff icon reference.
 // Stored in the inverse orientation required by GfxRenderer::drawIcon().
@@ -212,6 +382,51 @@ static const uint8_t LibraryBitmap[200] = {
 };
 
 
+// GlobeBitmap: dedicated 40x40 monochrome globe icon for the OPDS menu entry.
+// Uses the same inverse bitmap convention as the existing RoundedRaff icon set.
+static const uint8_t GlobeBitmap[200] = {
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0x00, 0xFF, 0xFF,
+  0xFF, 0xF8, 0x00, 0x1F, 0xFF,
+  0xFF, 0xF0, 0x00, 0x0F, 0xFF,
+  0xFF, 0xC0, 0x42, 0x03, 0xFF,
+  0xFF, 0x8C, 0xC3, 0x31, 0xFF,
+  0xFF, 0x19, 0xC3, 0x98, 0xFF,
+  0xFE, 0x38, 0x00, 0x1C, 0x7F,
+  0xFE, 0x70, 0x00, 0x0E, 0x7F,
+  0xFC, 0xC1, 0x99, 0x83, 0x3F,
+  0xF8, 0x00, 0x00, 0x00, 0x1F,
+  0xF8, 0x00, 0x00, 0x00, 0x1F,
+  0xF8, 0xE7, 0x99, 0xE7, 0x1F,
+  0xF1, 0xE7, 0x99, 0xE7, 0x8F,
+  0xF1, 0xE7, 0x99, 0xE7, 0x8F,
+  0xF3, 0xE7, 0x99, 0xE7, 0xCF,
+  0xF3, 0xE7, 0x99, 0xE7, 0xCF,
+  0xF3, 0xE7, 0x99, 0xE7, 0xCF,
+  0xF3, 0xE7, 0x99, 0xE7, 0xCF,
+  0xF1, 0xE7, 0x99, 0xE7, 0x8F,
+  0xF1, 0xE7, 0x99, 0xE7, 0x8F,
+  0xF8, 0xE7, 0x99, 0xE7, 0x1F,
+  0xF8, 0x33, 0x99, 0xCC, 0x1F,
+  0xF8, 0x00, 0x00, 0x00, 0x1F,
+  0xFC, 0x00, 0x00, 0x00, 0x3F,
+  0xFE, 0x70, 0x00, 0x0E, 0x7F,
+  0xFE, 0x38, 0x00, 0x1C, 0x7F,
+  0xFF, 0x19, 0xC3, 0x98, 0xFF,
+  0xFF, 0x8C, 0xC3, 0x31, 0xFF,
+  0xFF, 0xC0, 0x42, 0x03, 0xFF,
+  0xFF, 0xF0, 0x00, 0x0F, 0xFF,
+  0xFF, 0xF8, 0x00, 0x1F, 0xFF,
+  0xFF, 0xFF, 0x00, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+  0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+};
+
 // TransferBitmap: 40x40 monochrome bitmap derived from the approved RoundedRaff icon reference.
 // Stored in the inverse orientation required by GfxRenderer::drawIcon().
 static const uint8_t TransferBitmap[200] = {
@@ -316,39 +531,121 @@ void drawCenteredInBox(GfxRenderer& r, int fontId, int x, int width, int y,
   r.drawText(fontId, drawX, y, safe.c_str(), true, style);
 }
 
+const uint8_t* weatherBitmapForCode(const int code) {
+  switch (code) {
+    case 0:
+      return WeatherSunBitmap;
+    case 1:
+    case 2:
+      return WeatherPartlyBitmap;
+    case 3:
+      return WeatherCloudBitmap;
+    case 45:
+    case 48:
+      return WeatherFogBitmap;
+    case 51:
+    case 53:
+    case 55:
+    case 56:
+    case 57:
+    case 61:
+    case 63:
+    case 65:
+    case 66:
+    case 67:
+    case 80:
+    case 81:
+    case 82:
+      return WeatherRainBitmap;
+    case 71:
+    case 73:
+    case 75:
+    case 77:
+    case 85:
+    case 86:
+      return WeatherSnowBitmap;
+    case 95:
+    case 96:
+    case 99:
+      return WeatherStormBitmap;
+    default:
+      return nullptr;
+  }
+}
+
 void drawCalendar(GfxRenderer& r, const HomeRenderContext& h) {
   const int x = 20;
   const int y = 10;
   const int w = r.getScreenWidth() - 40;
-  const int height = 300;
+  // Taller calendar reserves a top information lane for weather and countdown.
+  const int height = 350;
 
   r.fillRoundedRect(x, y, w, height, kCalendarRadius, Color::White);
   r.drawRoundedRect(x, y, w, height, 2, kCalendarRadius, true);
 
-  drawCenteredInBox(r, UI_12_FONT_ID, x + 8, w - 16, y + 34,
-                    "THÁNG 9", true);
+  // Two-line status header, populated from the last validated calendar snapshot.
+  const CalendarData* data = h.calendar;
+  const std::string weatherLine1 = data && data->weatherValid
+      ? data->city + ", " + std::to_string(data->temperatureC) + "°C (" +
+            std::to_string(data->feelsLikeC) + "°C)"
+      : "HÀ NỘI, --°C (--°C)";
+  const std::string weatherLine2 = data && data->weatherValid
+      ? std::to_string(data->minimumC) + "–" + std::to_string(data->maximumC) + "°C · " +
+            std::to_string(data->humidityPercent) + "%"
+      : "--–--°C · --%";
+  const std::string countdownLine1 = data && data->countdownValid
+      ? std::to_string(data->countdownDays) + " ngày" : "-- ngày";
+  const std::string countdownLine2 = data && data->countdownValid
+      ? data->countdownLabel : "đến Tết Âm lịch";
+
+  const int statusHalfWidth = w / 2 - 18;
+  constexpr int weatherIconSize = 40;
+  constexpr int weatherTextGap = 6;
+  const int weatherTextX = x + 12 + weatherIconSize + weatherTextGap;
+  const int weatherTextWidth = w / 2 - 18 - weatherIconSize - weatherTextGap;
+  const std::string safeWeather1 =
+      r.truncatedText(kSmallFont, weatherLine1.c_str(), weatherTextWidth, EpdFontFamily::BOLD);
+  const std::string safeWeather2 =
+      r.truncatedText(kSmallFont, weatherLine2.c_str(), weatherTextWidth, EpdFontFamily::REGULAR);
+  if (data && data->weatherValid) {
+    if (const uint8_t* weatherIcon = weatherBitmapForCode(data->weatherCode)) {
+      r.drawIcon(weatherIcon, x + 12, y + 10, weatherIconSize);
+    }
+  }
+  const std::string safeCountdown1 =
+      r.truncatedText(kSmallFont, countdownLine1.c_str(), statusHalfWidth, EpdFontFamily::BOLD);
+  const std::string safeCountdown2 =
+      r.truncatedText(kSmallFont, countdownLine2.c_str(), statusHalfWidth, EpdFontFamily::BOLD);
+  r.drawText(kSmallFont, weatherTextX, y + 25, safeWeather1.c_str(), true, EpdFontFamily::BOLD);
+  r.drawText(kSmallFont, weatherTextX, y + 50, safeWeather2.c_str(), true, EpdFontFamily::REGULAR);
+
+  const int countdownWidth1 =
+      r.getTextWidth(kSmallFont, safeCountdown1.c_str(), EpdFontFamily::BOLD);
+  const int countdownWidth2 =
+      r.getTextWidth(kSmallFont, safeCountdown2.c_str(), EpdFontFamily::BOLD);
+  r.drawText(kSmallFont, x + w - 12 - countdownWidth1, y + 25, safeCountdown1.c_str(), true,
+             EpdFontFamily::BOLD);
+  r.drawText(kSmallFont, x + w - 12 - countdownWidth2, y + 50, safeCountdown2.c_str(), true,
+             EpdFontFamily::BOLD);
+
+  const std::string monthText = data && data->valid
+      ? "THÁNG " + std::to_string(data->month) : "THÁNG --";
+  drawCenteredInBox(r, UI_12_FONT_ID, x + 8, w - 16, y + 88, monthText.c_str(), true);
 
   // Solar day: keep the bitmap in LOGICAL PORTRAIT orientation.
-  // We deliberately do NOT use GfxRenderer::drawImage() here because that
-  // low-level path delegates raw bitmap interpretation to the panel driver,
-  // whose physical byte layout is not the same as our logical portrait bitmap.
-  // drawPixel() is unambiguous: each bitmap pixel is rendered in logical
-  // coordinates and GfxRenderer performs the Portrait coordinate mapping.
-  int dayValue = 1;
-  dayValue = 4;
+  // drawPixel() keeps the bitmap independent of the panel driver's raw layout.
+  int dayValue = data && data->valid ? data->day : 1;
   dayValue = std::clamp(dayValue, 1, 31);
 
   const int tens = dayValue / 10;
   const int ones = dayValue % 10;
-
-  constexpr int digitW = CalendarDayDigitWidth;   // 90 logical px
-  constexpr int digitH = CalendarDayDigitHeight;  // 110 logical px
+  constexpr int digitW = CalendarDayDigitWidth;
   constexpr int digitGap = 4;
 
   const int digitCount = dayValue >= 10 ? 2 : 1;
   const int groupW = digitCount * digitW + (digitCount - 1) * digitGap;
   const int groupX = x + (w - groupW) / 2;
-  const int dayY = y + 92;
+  const int dayY = y + 125;
 
   const auto digitBitmap = [](int digit) -> const uint8_t* {
     static const uint8_t* const digits[] = {
@@ -362,15 +659,12 @@ void drawCalendar(GfxRenderer& r, const HomeRenderContext& h) {
   const auto drawLogicalDigit =
       [&r](const uint8_t* bitmap, int px, int py) {
         constexpr int bytesPerRow = (CalendarDayDigitWidth + 7) / 8;
-
         for (int yy = 0; yy < CalendarDayDigitHeight; ++yy) {
           const uint8_t* row = bitmap + yy * bytesPerRow;
           for (int xx = 0; xx < CalendarDayDigitWidth; ++xx) {
             const uint8_t byte = row[xx >> 3];
             const uint8_t mask = static_cast<uint8_t>(0x80u >> (xx & 7));
-            if (byte & mask) {
-              r.drawPixel(px + xx, py + yy, true);
-            }
+            if (byte & mask) r.drawPixel(px + xx, py + yy, true);
           }
         }
       };
@@ -382,17 +676,20 @@ void drawCalendar(GfxRenderer& r, const HomeRenderContext& h) {
     drawLogicalDigit(digitBitmap(ones), groupX + digitW + digitGap, dayY);
   }
 
-  drawCenteredInBox(r, UI_12_FONT_ID, x + 8, w - 16, y + 210,
-                    "THỨ SÁU", true);
-  drawCenteredInBox(r, UI_10_FONT_ID, x + 8, w - 16, y + 242,
-                    "Âm lịch: 23 tháng 7");
+  const std::string weekdayText = data && data->valid ? data->weekdayText : "ĐANG CẬP NHẬT";
+  const std::string lunarText = data && data->valid
+      ? "Âm lịch: " + std::to_string(data->lunarDay) + " tháng " + std::to_string(data->lunarMonth)
+      : "Âm lịch: --";
+  drawCenteredInBox(r, UI_12_FONT_ID, x + 8, w - 16, y + 258, weekdayText.c_str(), true);
+  drawCenteredInBox(r, UI_10_FONT_ID, x + 8, w - 16, y + 292, lunarText.c_str());
 }
 
 void drawOwner(GfxRenderer& r, int x, int y, int width,
                 const HomeRenderContext& h) {
-  const char* kName = "Máy đọc sách này";
-  const char* kPhone = "thuộc về Zenkjt";
-  const char* kEmail = "fb.com/zenkjt";
+  const CalendarData* data = h.calendar;
+  const char* kName = data && data->valid ? data->ownerName.c_str() : "Máy đọc sách này";
+  const char* kPhone = data && data->valid ? data->ownerPhone.c_str() : "";
+  const char* kEmail = data && data->valid ? data->ownerEmail.c_str() : "";
 
   // Owner is deliberately quiet: one size smaller than UI_10,
   // regular text, not bold.
@@ -414,117 +711,149 @@ void drawOwner(GfxRenderer& r, int x, int y, int width,
 }
 
 void drawDemoCover(GfxRenderer& r, int x, int y, int w, int h) {
-  const int adjustedH = h * 80 / 100;
-  
-  r.fillRoundedRect(x, y, w, adjustedH, 14, Color::DarkGray);
-  r.drawRoundedRect(x, y, w, adjustedH, 2, 14, true);
-  // Every line is measured inside the cover width. Nothing is allowed to
-  // escape into the information column.
-  drawCenteredInBox(r, kInfoFont, x + 8, w - 16, y + 30, "A BOOK", true);
-  drawCenteredInBox(r, kInfoFont, x + 8, w - 16, y + 50, "is", true);
-  r.drawLine(x + 16, y + 72, x + w - 16, y + 72, 1, true);
-  drawCenteredInBox(r, kInfoFont, x + 8, w - 16, y + 101, "A DREAM", true);
-  drawCenteredInBox(r, kInfoFont, x + 8, w - 16, y + 121, "in", true);
-  drawCenteredInBox(r, kInfoFont, x + 8, w - 16, y + 141, "YOUR HANDS", true);
+  // Minimal fallback cover: strong title area, simple geometry, quiet footer.
+  r.fillRoundedRect(x, y, w, h, 5, Color::White);
+  r.drawRoundedRect(x, y, w, h, 2, 5, true);
 
-  r.drawLine(x + 24, y + adjustedH - 58, x + w - 24, y + adjustedH - 58, 1, true);
-  drawCenteredInBox(r, kSmallFont, x + 8, w - 16, y + adjustedH - 42, "đọc sách nhé");
+  const int titleH = h * 42 / 100;
+  r.fillRoundedRect(x + 2, y + 2, w - 4, titleH, 3, Color::Black);
+  r.fillRoundedRect(x + 2, y + titleH / 2, w - 4, titleH / 2, 0, Color::Black);
+
+  const char* title1 = "BOOK";
+  const char* title2 = "COVER";
+  const int title1W = r.getTextWidth(kInfoFont, title1, EpdFontFamily::BOLD);
+  const int title2W = r.getTextWidth(kInfoFont, title2, EpdFontFamily::BOLD);
+  r.drawText(kInfoFont, x + (w - title1W) / 2, y + 34,
+             title1, false, EpdFontFamily::BOLD);
+  r.drawText(kInfoFont, x + (w - title2W) / 2, y + 54,
+             title2, false, EpdFontFamily::BOLD);
+
+  const int midY = y + titleH + (h - titleH) / 2;
+  r.drawLine(x + 2, y + titleH, x + w / 2, midY, 2, true);
+  r.drawLine(x + w / 2, midY, x + w - 2, y + titleH, 2, true);
+  r.drawLine(x + 2, y + h - 42, x + w - 2, y + h - 42, 1, true);
+  drawCenteredInBox(r, kSmallFont, x + 4, w - 8, y + h - 20,
+                    "TANG THU  •  LIBRARY");
 }
 void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
                   const char* title, const char* author,
                   bool progressValid, int percentage,
                   int currentPage, int totalPages) {
-  // Book title: bold, same body font size, up to six visual lines.
-  // Each line is width-safe and truncated if necessary.
-  constexpr int kTitleLines = 6;
-  constexpr int kTitleLineGap = 20;
-  constexpr int kAuthorGap = 8;
-  constexpr int kProgressGap = 20;
-  const auto titleLines = r.wrappedText(
-      kInfoFont, title ? title : "", infoW, kTitleLines, EpdFontFamily::BOLD);
+  constexpr int kTitleLines = 3;
+  constexpr int kTitleLineGap = 22;
+  constexpr int kAuthorGap = 7;
+  constexpr int kAuthorLineAdvance = 19;
+  constexpr int kProgressGap = 19;
+  constexpr int kProgressLabelToBar = 21;
+  constexpr int kBarHeight = 8;
+  constexpr int kMetricGap = 9;
 
+  const auto titleLines = r.wrappedText(
+      kBookFont, title ? title : "", infoW, kTitleLines, EpdFontFamily::BOLD);
   int cursorY = infoY;
   for (const auto& line : titleLines) {
     const std::string safe =
-        r.truncatedText(kInfoFont, line.c_str(), infoW, EpdFontFamily::BOLD);
-    r.drawText(kInfoFont, infoX, cursorY, safe.c_str(), true,
+        r.truncatedText(kBookFont, line.c_str(), infoW, EpdFontFamily::BOLD);
+    r.drawText(kBookFont, infoX, cursorY, safe.c_str(), true,
                EpdFontFamily::BOLD);
     cursorY += kTitleLineGap;
   }
+
   if (author && *author) {
     cursorY += kAuthorGap;
     const std::string safeAuthor =
-        r.truncatedText(kInfoFont, author, infoW, EpdFontFamily::REGULAR);
-    r.drawText(kInfoFont, infoX, cursorY, safeAuthor.c_str(), true,
+        r.truncatedText(kBookFont, author, infoW, EpdFontFamily::REGULAR);
+    r.drawText(kBookFont, infoX, cursorY, safeAuthor.c_str(), true,
                EpdFontFamily::REGULAR);
+    cursorY += kAuthorLineAdvance;
   }
 
-  // Progress starts 20px lower than the original V6 position.
-  const int progressY = infoY + 128;
-  r.drawText(kInfoFont, infoX, progressY, "Tiến trình đọc", true,
+  // Progress is anchored to the actual title/author height, never to a fixed
+  // Y coordinate. This prevents overlap when a title wraps to three lines.
+  const int progressY = cursorY + kProgressGap;
+  r.drawText(kBookFont, infoX, progressY, "Tiến trình đọc", true,
              EpdFontFamily::BOLD);
-
   if (!progressValid) return;
+
   const int pct = std::clamp(percentage, 0, 100);
-  const int barY = progressY + kProgressGap;
-  const int barW = infoW;
-  const int barH = 8;
-  r.drawRoundedRect(infoX, barY, barW, barH, 1, 4, true);
-  const int fillW = std::max(1, (barW - 2) * pct / 100);
-  r.fillRoundedRect(infoX + 1, barY + 1, fillW, barH - 2, 1, Color::Black);
+  const int barY = progressY + kProgressLabelToBar;
+  r.drawRoundedRect(infoX, barY, infoW, kBarHeight, 1, 4, true);
+  const int fillW = std::max(1, (infoW - 2) * pct / 100);
+  r.fillRoundedRect(infoX + 1, barY + 1, fillW, kBarHeight - 2, 1, Color::Black);
+
   const std::string pctText = std::to_string(pct) + "%";
-  const std::string pages =
-      std::to_string(currentPage) + " / " + std::to_string(totalPages) + " trang";
-  const int pctWidth =
-      r.getTextWidth(kInfoFont, pctText.c_str(), EpdFontFamily::BOLD);
-  const int pageWidth =
-      r.getTextWidth(kInfoFont, pages.c_str(), EpdFontFamily::BOLD);
-  const int metricsY = barY + 22;
-  const int pageX = infoX + infoW - pageWidth;
-  const int minGap = 8;
-  if (pageWidth > 0 && pageWidth + pctWidth + minGap <= infoW) {
-    r.drawText(kInfoFont, infoX, metricsY, pctText.c_str(), true,
-               EpdFontFamily::BOLD);
-    r.drawText(kInfoFont, pageX, metricsY, pages.c_str(), true,
-               EpdFontFamily::BOLD);
-  } else {
-    r.drawText(kInfoFont, infoX, metricsY, pctText.c_str(), true,
-               EpdFontFamily::BOLD);
-    const int remainingWidth = std::max(1, infoW - pctWidth - minGap);
-    const std::string safePages =
-        r.truncatedText(kInfoFont, pages.c_str(), remainingWidth,
-                        EpdFontFamily::BOLD);
-    const int safePageWidth =
-        r.getTextWidth(kInfoFont, safePages.c_str(), EpdFontFamily::BOLD);
-    r.drawText(kInfoFont, infoX + infoW - safePageWidth, metricsY,
-               safePages.c_str(), true, EpdFontFamily::BOLD);
+  const int metricsY = barY + kMetricGap;
+  r.drawText(kBookFont, infoX, metricsY, pctText.c_str(), true,
+             EpdFontFamily::REGULAR);
+
+  if (currentPage > 0 && totalPages > 0) {
+    const std::string pages = std::to_string(currentPage) + " / " +
+                              std::to_string(totalPages) + " trang";
+    const int pageWidth = r.getTextWidth(kBookFont, pages.c_str(), EpdFontFamily::REGULAR);
+    const int pctWidth = r.getTextWidth(kBookFont, pctText.c_str(), EpdFontFamily::REGULAR);
+    if (pageWidth + pctWidth + 8 <= infoW) {
+      r.drawText(kBookFont, infoX + infoW - pageWidth, metricsY,
+                 pages.c_str(), true, EpdFontFamily::REGULAR);
+    }
   }
 }
+
 void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
-  const int x = 20;
-  const int y = 320;
-  const int w = r.getScreenWidth() - 40;
-  const int height = 360;
-  r.fillRoundedRect(x, y, w, height, kCardRadius, Color::White);
-  r.drawRoundedRect(x, y, w, height, 2, kCardRadius, true);
+  const int y = 365;
+  const int height = 320;
 
-  const int dividerX = 230;
-  r.drawLine(dividerX, y + 16, dividerX, y + height - 16, 1, true);
-  r.drawText(kHeadingFont, 34, y + 18, "ĐANG ĐỌC", true, EpdFontFamily::BOLD);
-  r.drawText(kHeadingFont, 248, y + 18, "THÔNG TIN", true, EpdFontFamily::BOLD);
+  // Two independent panels, each with its own outline and black title band.
+  constexpr int leftX = 20;
+  constexpr int leftW = 205;
+  constexpr int rightX = 235;
+  constexpr int rightW = 225;
+  constexpr int headerH = 36;
+  constexpr int radius = 12;
 
-  // Dedicated light-gray cover tile with a white safety margin below it.
-  const int tileX = 28;
-  const int tileY = y + 50;
-  const int tileW = 194;
-  const int tileH = 295;
-  const int coverW = 155;
-  const int coverH = 300;
+  // Panel outlines.
+  r.fillRoundedRect(leftX, y, leftW, height, radius, Color::White);
+  r.drawRoundedRect(leftX, y, leftW, height, 2, radius, true);
+  r.fillRoundedRect(rightX, y, rightW, height, radius, Color::White);
+  r.drawRoundedRect(rightX, y, rightW, height, 2, radius, true);
+
+  // Header bars are clipped visually to each panel and have square lower corners.
+  r.fillRoundedRect(leftX + 1, y + 1, leftW - 2, headerH, 10, Color::Black);
+  r.fillRoundedRect(leftX + 1, y + 18, leftW - 2, headerH - 17, 0, Color::Black);
+  r.fillRoundedRect(rightX + 1, y + 1, rightW - 2, headerH, 10, Color::Black);
+  r.fillRoundedRect(rightX + 1, y + 18, rightW - 2, headerH - 17, 0, Color::Black);
+
+  const char* leftTitle = "ĐANG ĐỌC";
+  const char* rightTitle = "THÔNG TIN";
+  const int leftTextW =
+      r.getTextWidth(kHeadingFont, leftTitle, EpdFontFamily::BOLD);
+  const int rightTextW =
+      r.getTextWidth(kHeadingFont, rightTitle, EpdFontFamily::BOLD);
+
+  // drawText's y coordinate is the text top; keep the complete glyph inside
+  // the 36px black band (the previous y+25 placed its lower half outside).
+  r.drawText(kHeadingFont, leftX + (leftW - leftTextW) / 2, y + 8,
+             leftTitle, false, EpdFontFamily::BOLD);
+  r.drawText(kHeadingFont, rightX + (rightW - rightTextW) / 2, y + 8,
+             rightTitle, false, EpdFontFamily::BOLD);
+
+  // Left panel: extend the light-gray field almost to the bottom edge.
+  // Center the cover vertically within this full-height field.
+  constexpr int tileInset = 8;
+  const int tileX = leftX + tileInset;
+  const int tileY = y + headerH + 8;
+  const int tileW = leftW - tileInset * 2;
+  const int tileH = height - headerH - 16;
+  const int coverW = tileW - 8;
+  const int coverH = tileH - 8;
   const int coverX = tileX + (tileW - coverW) / 2;
-  const int coverY = tileY + (tileH - coverH) / 2 + 20;
-  r.fillRoundedRect(tileX, tileY, tileW, tileH, 14, Color::LightGray);
-  const int infoX = 248;
-  const int infoW = 192;
+  const int coverY = tileY + (tileH - coverH) / 2;
+
+  r.fillRoundedRect(tileX, tileY, tileW, tileH, 12, Color::LightGray);
+
+  // Right panel content stays inside its own frame.
+  const int infoX = rightX + 12;
+  const int infoW = rightW - 24;
+
   if (!h.recentBooks.empty()) {
     const RecentBook& book = h.recentBooks.front();
     bool hasCover = false;
@@ -534,42 +863,51 @@ void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
       if (Storage.openFileForRead("HOME", path, file)) {
         Bitmap bitmap(file);
         if (bitmap.parseHeaders() == BmpReaderError::Ok) {
-          const int actualW = std::min(bitmap.getWidth(), coverW);
-          const int cx = coverX + (coverW - actualW) / 2;
-          r.drawBitmap(bitmap, cx, coverY, actualW, coverH);
-            hasCover = true;
+          const float aspect = static_cast<float>(bitmap.getWidth()) /
+                               std::max(1, bitmap.getHeight());
+          int drawW = coverW;
+          int drawH = static_cast<int>(drawW / std::max(0.1f, aspect));
+          if (drawH > coverH) {
+            drawH = coverH;
+            drawW = static_cast<int>(drawH * aspect);
+          }
+          const int cx = tileX + (tileW - drawW) / 2;
+          const int cy = tileY + (tileH - drawH) / 2;
+          r.drawBitmap(bitmap, cx, cy, drawW, drawH);
+          hasCover = true;
         }
         file.close();
       }
     }
     if (!hasCover) drawDemoCover(r, coverX, coverY, coverW, coverH);
+
+    const bool progressValid = h.readingProgress >= 0;
+    const int progressPercent = progressValid ? h.readingProgress : 0;
     drawBookInfo(r, infoX, y + 58, infoW,
                  book.title.c_str(), book.author.c_str(),
-                 h.readingProgressValid, h.readingPercentage,
+                 progressValid, progressPercent,
                  h.readingCurrentPage, h.readingTotalPages);
 
-    r.drawLine(infoX, y + 270, infoX + infoW, y + 270, 1, true);
-    drawOwner(r, infoX, y + 292, infoW, h);
+    r.drawLine(infoX, y + 250, infoX + infoW, y + 250, 1, true);
+    drawOwner(r, infoX, y + 258, infoW, h);
     return;
   }
+
   drawDemoCover(r, coverX, coverY, coverW, coverH);
   drawBookInfo(r, infoX, y + 58, infoW,
                "Đọc sách mắt như đèn muôn năm", "Cao Bá Quát",
                true, 62, 173, 278);
-
-  r.drawLine(infoX, y + 270, infoX + infoW, y + 270, 1, true);
-  drawOwner(r, infoX, y + 292, infoW, h);
+  r.drawLine(infoX, y + 250, infoX + infoW, y + 250, 1, true);
+  drawOwner(r, infoX, y + 258, infoW, h);
 }
 // RoundedRaff Home menu: six approved bitmap icons, icon-only.
 // These are deliberately independent of CrossPoint's stock icon assets.
 void drawHomeMenu(GfxRenderer& r, const HomeRenderContext& h) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const int side = metrics.contentSidePadding;
-  const int gap = metrics.menuSpacing;
-  const int top =
-      metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset;
-  const int height =
-      std::max(1, r.getScreenHeight() - top - metrics.buttonHintsHeight);
+  // Six compact square-ish buttons occupy the band above hardware hints.
+  constexpr int side = 12;
+  constexpr int gap = 6;
+  constexpr int top = 690;
+  constexpr int height = 70;
   const int count = std::max(1, h.menuCount);
   const int available = r.getScreenWidth() - side * 2;
   const int buttonW = std::max(1, (available - gap * (count - 1)) / count);
@@ -580,6 +918,7 @@ void drawHomeMenu(GfxRenderer& r, const HomeRenderContext& h) {
       case Folder: return FolderBitmap;
       case Recent: return RecentBitmap;
       case Library: return LibraryBitmap;
+      case Globe: return GlobeBitmap;
       case Transfer: return TransferBitmap;
       case Settings: return SettingsBitmap;
       default: return nullptr;
@@ -589,7 +928,7 @@ void drawHomeMenu(GfxRenderer& r, const HomeRenderContext& h) {
   constexpr int iconSize = 40;
   for (int i = 0; i < h.menuCount; ++i) {
     const int bx = side + i * (buttonW + gap);
-    const bool selected = h.selectorIndex == i;
+    const bool selected = h.menuSelectedIndex == i;
 
     r.fillRoundedRect(bx, top, buttonW, height, kMenuRadius, Color::White);
     r.drawRoundedRect(bx, top, buttonW, height,
