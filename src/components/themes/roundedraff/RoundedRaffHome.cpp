@@ -874,8 +874,9 @@ void drawHomeMenu(GfxRenderer& r, const HomeRenderContext& h) {
       case Book: return BookBitmap;
       case Folder: return FolderBitmap;
       case Recent: return RecentBitmap;
-      case Library: return LibraryBitmap;
-      case Globe: return GlobeBitmap;
+      // Physical menu order: position 3 = book group, position 4 = globe.
+      case Library: return GlobeBitmap;
+      case Globe: return LibraryBitmap;
       case Transfer: return TransferBitmap;
       case Settings: return SettingsBitmap;
       default: return nullptr;
