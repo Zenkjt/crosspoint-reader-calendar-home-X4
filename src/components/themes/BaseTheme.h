@@ -171,6 +171,8 @@ struct HomeRenderContext {
   bool& bufferRestored;
   std::function<bool()> storeCoverBuffer;
   int readingProgress;
+  int readingCurrentPage = 0;
+  int readingTotalPages = 0;
   const CalendarData* calendar = nullptr;
 };
 

@@ -307,7 +307,10 @@ void HomeActivity::onEnter() {
         (SETTINGS.uiTheme == CrossPointSettings::LYRA ||
          SETTINGS.uiTheme == CrossPointSettings::COVER_GRID ||
          SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF)) {
-      continueReadingProgress = loadBookProgress(recentBooks.front().path);
+      const BookProgressInfo progress = loadBookProgressInfo(recentBooks.front().path);
+      continueReadingProgress = progress.percentage;
+      continueReadingCurrentPage = progress.currentPage;
+      continueReadingTotalPages = progress.totalPages;
     }
   }
 
@@ -650,6 +653,8 @@ void HomeActivity::render(RenderLock&&) {
       bufferRestored,
       std::bind(&HomeActivity::storeCoverBuffer, this),
       continueReadingProgress,
+      continueReadingCurrentPage,
+      continueReadingTotalPages,
       &CalendarService::instance().data()};
   GUI.drawHome(renderer, homeContext);
 

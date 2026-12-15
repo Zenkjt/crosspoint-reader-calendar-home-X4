@@ -659,7 +659,8 @@ void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
     const int progressPercent = progressValid ? h.readingProgress : 0;
     drawBookInfo(r, infoX, y + 58, infoW,
                  book.title.c_str(), book.author.c_str(),
-                 progressValid, progressPercent, 0, 0);
+                 progressValid, progressPercent,
+                 h.readingCurrentPage, h.readingTotalPages);
 
     r.drawLine(infoX, y + 250, infoX + infoW, y + 250, 1, true);
     drawOwner(r, infoX, y + 258, infoW, h);
