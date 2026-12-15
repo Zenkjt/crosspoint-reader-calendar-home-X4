@@ -1239,7 +1239,9 @@ void loop() {
   // double-click side effect (including sleep) is dispatched. Invalid or
   // unavailable responses leave the last valid cache intact.
   if (mappedInputManager.wasPowerDoubleClick()) {
-    CalendarService::instance().refresh();
+    LOG_INF("CAL", "Power double-click detected; refreshing calendar snapshot");
+    const bool refreshed = CalendarService::instance().refresh();
+    if (!refreshed) LOG_WRN("CAL", "Power double-click refresh did not complete; keeping cached data");
     activityManager.requestUpdate();
   }
 
