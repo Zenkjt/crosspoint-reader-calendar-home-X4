@@ -22,18 +22,19 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
   const bool sharedConfirmRelease =
       BoardConfig::ACTIVE.inputStyle == BoardConfig::InputStyle::DigitalConfirmPowerHold &&
       gpio.wasReleased(HalGPIO::BTN_CONFIRM);
-  // Classify the configured physical Confirm key independently from Power.
-  // A single Confirm is replayed after the double-click window; a double
-  // Confirm is consumed by the main loop as the Calendar refresh gesture.
+  // Classify the configured physical Confirm key separately from Power.
+  // A pending first tap is withheld from normal navigation until the 500 ms
+  // window expires; a second tap is consumed as the Calendar refresh gesture.
   confirmClickClassificationEnabled =
-      SETTINGS.frontButtonConfirm != HalGPIO::BTN_POWER &&
-      BoardConfig::ACTIVE.inputStyle != BoardConfig::InputStyle::DigitalConfirmPowerHold;
+      CrossPointSettings::hasPowerDoubleClick() &&
+      SETTINGS.frontButtonConfirm != HalGPIO::BTN_POWER;
   confirmSingleClickFrame = false;
   confirmDoubleClickFrame = false;
   if (confirmClickClassificationEnabled) {
     const uint8_t confirmKey = SETTINGS.frontButtonConfirm;
     const auto click = confirmButtonClickInput.update(
-        millis(), gpio.isPressed(confirmKey), gpio.wasReleased(confirmKey), gpio.getHeldTime());
+        millis(), gpio.isPressed(confirmKey), gpio.wasReleased(confirmKey),
+        gpio.getHeldTime());
     confirmSingleClickFrame = click == PowerButtonClickInput::Click::Single;
     confirmDoubleClickFrame = click == PowerButtonClickInput::Click::Double;
   } else {
@@ -475,13 +476,13 @@ bool MappedInputManager::injectRemoteClick(const RemoteButton button) {
 }
 
 bool MappedInputManager::wasPressed(const Button button) const {
+  if (button == Button::Confirm && confirmClickClassificationEnabled) return confirmSingleClickFrame;
   if (button == Button::Confirm && remoteInput.button == RemoteButton::Confirm) return true;
   if (button == Button::Back && remoteInput.button == RemoteButton::Back) return true;
   if ((button == Button::NavNext || button == Button::Right) && remoteInput.button == RemoteButton::Next) return true;
   if ((button == Button::NavPrevious || button == Button::Left) && remoteInput.button == RemoteButton::Previous)
     return true;
   if (button == Button::Confirm && homeAction == HomeButtonAction::Confirm) return true;
-  if (button == Button::Confirm && confirmClickClassificationEnabled) return confirmSingleClickFrame;
   if (button == Button::Back && wasBackGesture()) return true;
 #if FREEINK_CAP_TOUCH
   if (button == Button::Confirm && wasPowerConfirmClick()) return true;
@@ -490,6 +491,7 @@ bool MappedInputManager::wasPressed(const Button button) const {
 }
 
 bool MappedInputManager::wasReleased(const Button button) const {
+  if (button == Button::Confirm && confirmClickClassificationEnabled) return confirmSingleClickFrame;
   if (button == Button::Power && CrossPointSettings::hasPowerDoubleClick()) {
     return false;  // Classified clicks are dispatched once through homeAction.
   }
@@ -499,7 +501,6 @@ bool MappedInputManager::wasReleased(const Button button) const {
   if ((button == Button::NavPrevious || button == Button::Left) && remoteInput.button == RemoteButton::Previous)
     return true;
   if (button == Button::Confirm && homeAction == HomeButtonAction::Confirm) return true;
-  if (button == Button::Confirm && confirmClickClassificationEnabled) return confirmSingleClickFrame;
   if (button == Button::Back && wasBackGesture()) return true;
 #if FREEINK_CAP_TOUCH
   if (button == Button::Confirm && wasPowerConfirmClick()) return true;
@@ -535,7 +536,15 @@ bool MappedInputManager::consumeSuppressedRelease() const {
   return released != 0;
 }
 
-bool MappedInputManager::isPressed(const Button button) const { return mapButton(button, &HalGPIO::isPressed); }
+bool MappedInputManager::isPressed(const Button button) const {
+  if (button == Button::Confirm && confirmClickClassificationEnabled) {
+    // Keep Confirm long-press detection available, but hide ordinary down-state
+    // so a first tap cannot activate before the double-click window expires.
+    return gpio.isPressed(SETTINGS.frontButtonConfirm) &&
+           gpio.getHeldTime() > PowerButtonClickInput::MAX_CLICK_HOLD_MS;
+  }
+  return mapButton(button, &HalGPIO::isPressed);
+}
 
 unsigned long MappedInputManager::getHeldTime() const {
   // A mapped action has its own meaning, independent of the contact duration.

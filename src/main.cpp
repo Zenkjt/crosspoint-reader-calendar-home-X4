@@ -1235,8 +1235,8 @@ void loop() {
     screenshotComboActive = false;
   }
 
-  // A double-click on the configured physical Confirm key refreshes the
-  // calendar snapshot. Power double-click remains reserved for its own setting.
+  // Double-click on the configured physical Confirm key refreshes Calendar.
+  // Power double-click remains exclusively controlled by the user's Power setting.
   if (mappedInputManager.wasConfirmDoubleClick()) {
     LOG_INF("CAL", "Confirm double-click detected; refreshing calendar snapshot");
     const bool refreshed = CalendarService::instance().refresh();

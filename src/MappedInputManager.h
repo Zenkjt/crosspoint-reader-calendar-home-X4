@@ -62,6 +62,9 @@ class MappedInputManager {
     powerButtonClickInput.reset();
     powerSingleClickFrame = false;
     powerDoubleClickFrame = false;
+    confirmButtonClickInput.reset();
+    confirmSingleClickFrame = false;
+    confirmDoubleClickFrame = false;
     powerSleepFrame = false;
     deferredPowerSleepFrame = false;
   }

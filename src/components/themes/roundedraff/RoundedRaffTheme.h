@@ -92,8 +92,8 @@ class RoundedRaffTheme : public BaseTheme {
                       const std::function<std::string(int index)>& buttonLabel,
                       const std::function<UIIcon(int index)>& rowIcon) const override;
   void drawHome(GfxRenderer& renderer, const HomeRenderContext& home) const override;
-  // The Home card renders the cover at 210 px; generate/cache at the same size.
-  int homeCoverThumbHeight(const GfxRenderer&) const override { return 210; }
+  // The Home card fills the 268px-tall cover tile; generate/cache at the same size.
+  int homeCoverThumbHeight(const GfxRenderer&) const override { return 260; }
   void drawTextField(const GfxRenderer& renderer, Rect rect, int textWidth, bool cursorMode = false,
                      int contentStartX = 0, int contentWidth = 0) const override;
   void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
