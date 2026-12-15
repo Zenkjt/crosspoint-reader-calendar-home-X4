@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "./FileBrowserActivity.h"
+#include "CrossPointSettings.h"
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "components/CoverGridHomeUi.h"
@@ -45,8 +46,20 @@ class HomeActivity final : public Activity {
   const HomeMenuItem initialMenuItem;
   const bool cleanInitialRefresh;
 
-  // Convert HomeMenuItem to menu index (used in onEnter)
+  // RoundedRaff places Library first and the optional OPDS/Plugins slot third.
+  // Other themes retain the upstream menu order and selection mapping.
   static int menuItemToIndex(HomeMenuItem item, HomeMenuItem slot) {
+    if (SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF) {
+      if (item == HomeMenuItem::LIBRARY) return 0;
+      if (item == HomeMenuItem::FILE_BROWSER) return 1;
+      if (slot != HomeMenuItem::NONE && item == slot) return 2;
+      if (item == HomeMenuItem::PLUGINS) return 0;
+      if (item == HomeMenuItem::FILE_TRANSFER || item == HomeMenuItem::OPDS_BROWSER)
+        return slot == HomeMenuItem::NONE ? 2 : 3;
+      if (item == HomeMenuItem::SETTINGS_MENU) return slot == HomeMenuItem::NONE ? 3 : 4;
+      return 0;
+    }
+
     int i = 0;
     if (item == HomeMenuItem::FILE_BROWSER) return i;
     ++i;
@@ -55,15 +68,22 @@ class HomeActivity final : public Activity {
     if (slot != HomeMenuItem::NONE && item == slot) return i;
     if (item == HomeMenuItem::PLUGINS) return 0;
     if (slot != HomeMenuItem::NONE) ++i;
-    // File Transfer also opens the OPDS browser, so it returns there without its slot.
     if (item == HomeMenuItem::FILE_TRANSFER || item == HomeMenuItem::OPDS_BROWSER) return i;
     ++i;
     if (item == HomeMenuItem::SETTINGS_MENU) return i;
     return 0;
   }
 
-  // Convert menu index to HomeMenuItem (used in loop)
   static HomeMenuItem indexToMenuItem(int idx, HomeMenuItem slot) {
+    if (SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF) {
+      if (idx == 0) return HomeMenuItem::LIBRARY;
+      if (idx == 1) return HomeMenuItem::FILE_BROWSER;
+      if (slot != HomeMenuItem::NONE && idx == 2) return slot;
+      if (idx == (slot == HomeMenuItem::NONE ? 2 : 3)) return HomeMenuItem::FILE_TRANSFER;
+      if (idx == (slot == HomeMenuItem::NONE ? 3 : 4)) return HomeMenuItem::SETTINGS_MENU;
+      return HomeMenuItem::NONE;
+    }
+
     int i = 0;
     if (idx == i++) return HomeMenuItem::FILE_BROWSER;
     if (idx == i++) return HomeMenuItem::LIBRARY;

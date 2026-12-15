@@ -4,6 +4,7 @@
 
 #include <array>
 
+#include "CrossPointSettings.h"
 #include "util/HomeButtonInput.h"
 #include "util/PowerButtonClickInput.h"
 #include "util/PowerButtonInput.h"
@@ -52,11 +53,14 @@ class MappedInputManager {
   void update(bool deferHomeButtonAction = false) const;
   bool powerSleepClick() const { return powerSleepFrame; }
   bool wasPowerSingleClick() const {
-    return powerSingleClickFrame || (wasReleased(Button::Power) && wasShortPowerReleased());
+    return powerSingleClickFrame ||
+           (!CrossPointSettings::hasPowerDoubleClick() && wasReleased(Button::Power) && wasShortPowerReleased());
   }
+  bool wasPowerDoubleClick() const { return powerDoubleClickFrame; }
   void resetPowerButtonInput() const {
     powerButtonClickInput.reset();
     powerSingleClickFrame = false;
+    powerDoubleClickFrame = false;
     powerSleepFrame = false;
     deferredPowerSleepFrame = false;
   }
@@ -188,6 +192,7 @@ class MappedInputManager {
   mutable PowerButtonInput powerButtonInput;
   mutable PowerButtonClickInput powerButtonClickInput;
   mutable bool powerSingleClickFrame = false;
+  mutable bool powerDoubleClickFrame = false;
   mutable bool powerSleepFrame = false;
   mutable bool deferredPowerSleepFrame = false;
   mutable HomeButtonAction homeAction = HomeButtonAction::Ignore;

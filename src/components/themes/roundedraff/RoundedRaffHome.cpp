@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include "RecentBooksStore.h"
+#include "services/calendar/CalendarData.h"
 #include "components/UITheme.h"
 #include "components/icons/cover.h"
 #include "fontIds.h"
@@ -326,33 +327,49 @@ void drawCalendar(GfxRenderer& r, const HomeRenderContext& h) {
   r.fillRoundedRect(x, y, w, height, kCalendarRadius, Color::White);
   r.drawRoundedRect(x, y, w, height, 2, kCalendarRadius, true);
 
-  // Two-line status header, matching the Tàng Thư Sleep Screen composition.
-  // Live values will be connected later through X4-calendar-tool.
-  const std::string weatherLine1 = "HÀ NỘI, --°C (--°C)";
-  const std::string weatherLine2 = "--–--°C · --%";
-  const std::string countdownLine1 = "-- ngày";
-  const std::string countdownLine2 = "đến Tết Âm lịch";
+  // Two-line status header, populated from the last validated calendar snapshot.
+  const CalendarData* data = h.calendar;
+  const std::string weatherLine1 = data && data->weatherValid
+      ? data->city + ", " + std::to_string(data->temperatureC) + "°C (" +
+            std::to_string(data->feelsLikeC) + "°C)"
+      : "HÀ NỘI, --°C (--°C)";
+  const std::string weatherLine2 = data && data->weatherValid
+      ? std::to_string(data->minimumC) + "–" + std::to_string(data->maximumC) + "°C · " +
+            std::to_string(data->humidityPercent) + "%"
+      : "--–--°C · --%";
+  const std::string countdownLine1 = data && data->countdownValid
+      ? std::to_string(data->countdownDays) + " ngày" : "-- ngày";
+  const std::string countdownLine2 = data && data->countdownValid
+      ? data->countdownLabel : "đến Tết Âm lịch";
 
-  r.drawText(kSmallFont, x + 12, y + 25, weatherLine1.c_str(), true,
-             EpdFontFamily::BOLD);
-  r.drawText(kSmallFont, x + 12, y + 50, weatherLine2.c_str(), true,
-             EpdFontFamily::REGULAR);
+  const int statusHalfWidth = w / 2 - 18;
+  const std::string safeWeather1 =
+      r.truncatedText(kSmallFont, weatherLine1.c_str(), statusHalfWidth, EpdFontFamily::BOLD);
+  const std::string safeWeather2 =
+      r.truncatedText(kSmallFont, weatherLine2.c_str(), statusHalfWidth, EpdFontFamily::REGULAR);
+  const std::string safeCountdown1 =
+      r.truncatedText(kSmallFont, countdownLine1.c_str(), statusHalfWidth, EpdFontFamily::BOLD);
+  const std::string safeCountdown2 =
+      r.truncatedText(kSmallFont, countdownLine2.c_str(), statusHalfWidth, EpdFontFamily::BOLD);
+  r.drawText(kSmallFont, x + 12, y + 25, safeWeather1.c_str(), true, EpdFontFamily::BOLD);
+  r.drawText(kSmallFont, x + 12, y + 50, safeWeather2.c_str(), true, EpdFontFamily::REGULAR);
 
   const int countdownWidth1 =
-      r.getTextWidth(kSmallFont, countdownLine1.c_str(), EpdFontFamily::BOLD);
+      r.getTextWidth(kSmallFont, safeCountdown1.c_str(), EpdFontFamily::BOLD);
   const int countdownWidth2 =
-      r.getTextWidth(kSmallFont, countdownLine2.c_str(), EpdFontFamily::BOLD);
-  r.drawText(kSmallFont, x + w - 12 - countdownWidth1, y + 25,
-             countdownLine1.c_str(), true, EpdFontFamily::BOLD);
-  r.drawText(kSmallFont, x + w - 12 - countdownWidth2, y + 50,
-             countdownLine2.c_str(), true, EpdFontFamily::BOLD);
+      r.getTextWidth(kSmallFont, safeCountdown2.c_str(), EpdFontFamily::BOLD);
+  r.drawText(kSmallFont, x + w - 12 - countdownWidth1, y + 25, safeCountdown1.c_str(), true,
+             EpdFontFamily::BOLD);
+  r.drawText(kSmallFont, x + w - 12 - countdownWidth2, y + 50, safeCountdown2.c_str(), true,
+             EpdFontFamily::BOLD);
 
-  drawCenteredInBox(r, UI_12_FONT_ID, x + 8, w - 16, y + 88,
-                    "THÁNG 9", true);
+  const std::string monthText = data && data->valid
+      ? "THÁNG " + std::to_string(data->month) : "THÁNG --";
+  drawCenteredInBox(r, UI_12_FONT_ID, x + 8, w - 16, y + 88, monthText.c_str(), true);
 
   // Solar day: keep the bitmap in LOGICAL PORTRAIT orientation.
   // drawPixel() keeps the bitmap independent of the panel driver's raw layout.
-  int dayValue = 4;
+  int dayValue = data && data->valid ? data->day : 1;
   dayValue = std::clamp(dayValue, 1, 31);
 
   const int tens = dayValue / 10;
@@ -394,17 +411,20 @@ void drawCalendar(GfxRenderer& r, const HomeRenderContext& h) {
     drawLogicalDigit(digitBitmap(ones), groupX + digitW + digitGap, dayY);
   }
 
-  drawCenteredInBox(r, UI_12_FONT_ID, x + 8, w - 16, y + 258,
-                    "THỨ SÁU", true);
-  drawCenteredInBox(r, UI_10_FONT_ID, x + 8, w - 16, y + 292,
-                    "Âm lịch: 23 tháng 7");
+  const std::string weekdayText = data && data->valid ? data->weekdayText : "ĐANG CẬP NHẬT";
+  const std::string lunarText = data && data->valid
+      ? "Âm lịch: " + std::to_string(data->lunarDay) + " tháng " + std::to_string(data->lunarMonth)
+      : "Âm lịch: --";
+  drawCenteredInBox(r, UI_12_FONT_ID, x + 8, w - 16, y + 258, weekdayText.c_str(), true);
+  drawCenteredInBox(r, UI_10_FONT_ID, x + 8, w - 16, y + 292, lunarText.c_str());
 }
 
 void drawOwner(GfxRenderer& r, int x, int y, int width,
                 const HomeRenderContext& h) {
-  const char* kName = "Máy đọc sách này";
-  const char* kPhone = "thuộc về Zenkjt";
-  const char* kEmail = "fb.com/zenkjt";
+  const CalendarData* data = h.calendar;
+  const char* kName = data && data->valid ? data->ownerName.c_str() : "Máy đọc sách này";
+  const char* kPhone = data && data->valid ? data->ownerPhone.c_str() : "";
+  const char* kEmail = data && data->valid ? data->ownerEmail.c_str() : "";
 
   // Owner is deliberately quiet: one size smaller than UI_10,
   // regular text, not bold.
@@ -643,7 +663,7 @@ void drawHomeMenu(GfxRenderer& r, const HomeRenderContext& h) {
   constexpr int iconSize = 40;
   for (int i = 0; i < h.menuCount; ++i) {
     const int bx = side + i * (buttonW + gap);
-    const bool selected = h.selectorIndex == i;
+    const bool selected = h.menuSelectedIndex == i;
 
     r.fillRoundedRect(bx, top, buttonW, height, kMenuRadius, Color::White);
     r.drawRoundedRect(bx, top, buttonW, height,

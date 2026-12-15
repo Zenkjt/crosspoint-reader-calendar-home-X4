@@ -50,6 +50,7 @@
 #include "OpdsServerStore.h"
 #include "OpdsTokenStore.h"
 #include "RecentBooksStore.h"
+#include "services/calendar/CalendarService.h"
 #include "SdCardFontSystem.h"
 #include "WifiCredentialStore.h"
 #include "activities/Activity.h"
@@ -795,6 +796,7 @@ void setup() {
     SETTINGS.readerMenuStyle = CrossPointSettings::READER_MENU_TOOLBAR;
   }
   SETTINGS.loadFromFile();
+  CalendarService::instance().load();
   // Push the saved timezone's POSIX rule into the clock (migrating the legacy
   // UTC-offset setting on first boot after the update).
   timezones::applyToClock();
@@ -1233,6 +1235,14 @@ void loop() {
     screenshotComboActive = false;
   }
 
+  // A Power double-click refreshes the calendar snapshot before any configured
+  // double-click side effect (including sleep) is dispatched. Invalid or
+  // unavailable responses leave the last valid cache intact.
+  if (mappedInputManager.wasPowerDoubleClick()) {
+    CalendarService::instance().refresh();
+    activityManager.requestUpdate();
+  }
+
   if (mappedInputManager.wasPowerReleaseConsumed()) {
     mappedInputManager.resetPowerButtonInput();
     if (!mappedInputManager.powerSleepRequested()) return;
@@ -1245,8 +1255,7 @@ void loop() {
     enterDeepSleep();
     return;
   }
-  const bool powerDoubleClickEnabled =
-      CrossPointSettings::hasPowerDoubleClick() && SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE;
+  const bool powerDoubleClickEnabled = CrossPointSettings::hasPowerDoubleClick();
 
 #if defined(CROSSPOINT_NO_AUTO_SLEEP) && CROSSPOINT_NO_AUTO_SLEEP
   // CROSSPOINT_NO_AUTO_SLEEP=1 keeps the device awake on a test bench; the power key still sleeps it.
@@ -1261,7 +1270,7 @@ void loop() {
     return;
   }
 
-  // With a double-click action and SLEEP, a press still within the click window is a
+  // With Power double-click classification and SLEEP, a press still within the click window is a
   // double-click candidate — let it be released and evaluated above instead
   // of sleeping on button-down.
   const bool awaitingClickWindow = powerDoubleClickEnabled &&

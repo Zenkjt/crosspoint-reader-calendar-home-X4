@@ -27,6 +27,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/BookProgress.h"
+#include "services/calendar/CalendarService.h"
 
 int HomeActivity::getMenuItemCount() const {
   int count = 4;  // File Browser, Library, File transfer, Settings
@@ -490,8 +491,18 @@ void HomeActivity::loop() {
   const auto menuTouch = mappedInput.rowTouch(menuRow, menuTop, menuRowHeight + metrics.menuSpacing, renderedMenuCount,
                                               0, INT32_MAX, menuRowHeight);
   if (menuTouch != MappedInputManager::RowTouch::None) {
-    const int touchedIndex =
-        metrics.homeContinueReadingInMenu ? menuRow : menuRow + static_cast<int>(recentBooks.size());
+    int touchedIndex = menuRow + static_cast<int>(recentBooks.size());
+    if (SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF && metrics.homeContinueReadingInMenu &&
+        !recentBooks.empty()) {
+      const int continueIndex = slotItem() == HomeMenuItem::NONE ? 2 : 3;
+      if (menuRow == continueIndex) {
+        touchedIndex = 0;
+      } else if (menuRow > continueIndex) {
+        --touchedIndex;
+      }
+    } else if (metrics.homeContinueReadingInMenu) {
+      touchedIndex = menuRow;
+    }
     if (menuTouch != MappedInputManager::RowTouch::Down) {  // no touch-down highlight, as above
       selectorIndex = touchedIndex;
       haptic_feedback::touchAction();
@@ -566,9 +577,14 @@ void HomeActivity::render(RenderLock&&) {
   coverRectH = metrics.homeCoverTileHeight;
 
   // Build menu items dynamically
-  std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
-                                        tr(STR_SETTINGS_TITLE)};
-  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};
+  const bool roundedRaff = SETTINGS.uiTheme == CrossPointSettings::ROUNDEDRAFF;
+  std::vector<const char*> menuItems = roundedRaff
+      ? std::vector<const char*>{tr(STR_LIBRARY), tr(STR_BROWSE_FILES), tr(STR_FILE_TRANSFER),
+                                 tr(STR_SETTINGS_TITLE)}
+      : std::vector<const char*>{tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
+                                 tr(STR_SETTINGS_TITLE)};
+  std::vector<UIIcon> menuIcons = roundedRaff ? std::vector<UIIcon>{Library, Folder, Transfer, Settings}
+                                              : std::vector<UIIcon>{Folder, Library, Transfer, Settings};
 
   if (slotItem() != HomeMenuItem::NONE) {
     menuItems.insert(menuItems.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));
@@ -576,9 +592,9 @@ void HomeActivity::render(RenderLock&&) {
   }
 
   if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {
-    // Insert Continue Reading at the top if enabled in theme
-    menuItems.insert(menuItems.begin(), tr(STR_CONTINUE_READING));
-    menuIcons.insert(menuIcons.begin(), Book);
+    const size_t continueIndex = roundedRaff ? (slotItem() == HomeMenuItem::NONE ? 2 : 3) : 0;
+    menuItems.insert(menuItems.begin() + continueIndex, tr(STR_CONTINUE_READING));
+    menuIcons.insert(menuIcons.begin() + continueIndex, Book);
   }
 
   const Rect headerRect{0, metrics.topPadding, pageWidth, metrics.homeTopPadding - metrics.topPadding};
@@ -598,7 +614,14 @@ void HomeActivity::render(RenderLock&&) {
       metrics.homeContinueReadingInMenu && !recentBooks.empty() ? recentBooks[0].title.c_str() : nullptr,
       recentBooks,
       selectorIndex,
-      metrics.homeContinueReadingInMenu ? selectorIndex : selectorIndex - static_cast<int>(recentBooks.size()),
+      roundedRaff && metrics.homeContinueReadingInMenu && !recentBooks.empty()
+          ? (selectorIndex < static_cast<int>(recentBooks.size())
+                 ? (slotItem() == HomeMenuItem::NONE ? 2 : 3)
+                 : selectorIndex - static_cast<int>(recentBooks.size()) +
+                       ((selectorIndex - static_cast<int>(recentBooks.size()) >=
+                         (slotItem() == HomeMenuItem::NONE ? 2 : 3)) ? 1 : 0))
+          : (metrics.homeContinueReadingInMenu ? selectorIndex
+                                               : selectorIndex - static_cast<int>(recentBooks.size())),
       static_cast<int>(menuItems.size()),
       menuLabel,
       rowIcon,
@@ -606,7 +629,8 @@ void HomeActivity::render(RenderLock&&) {
       coverBufferStored,
       bufferRestored,
       std::bind(&HomeActivity::storeCoverBuffer, this),
-      continueReadingProgress};
+      continueReadingProgress,
+      &CalendarService::instance().data()};
   GUI.drawHome(renderer, homeContext);
 
   const auto labels = mappedInput.mapLabels(recentBooks.empty() ? "" : tr(STR_RESUME), tr(STR_SELECT), tr(STR_DIR_UP),

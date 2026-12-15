@@ -44,13 +44,14 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
   }
   powerSleepFrame = false;
   powerSingleClickFrame = false;
-  const bool classifyPower =
-      CrossPointSettings::hasPowerDoubleClick() && SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE;
+  powerDoubleClickFrame = false;
+  const bool classifyPower = CrossPointSettings::hasPowerDoubleClick();
   if (classifyPower && !gpio.isPressed(HalGPIO::BTN_DOWN) && !powerButtonInput.suppressesHold() &&
       !wasPowerReleaseConsumed()) {
     const auto click = powerButtonClickInput.update(millis(), gpio.isPressed(HalGPIO::BTN_POWER),
                                                     wasShortPowerReleased(), gpio.getPowerButtonHeldTime());
     powerSingleClickFrame = click == PowerButtonClickInput::Click::Single;
+    powerDoubleClickFrame = click == PowerButtonClickInput::Click::Double;
     if (click != PowerButtonClickInput::Click::None) {
       const auto action = click == PowerButtonClickInput::Click::Double ? SETTINGS.doublePwrBtn : SETTINGS.shortPwrBtn;
       switch (action) {
@@ -471,8 +472,7 @@ bool MappedInputManager::wasPressed(const Button button) const {
 }
 
 bool MappedInputManager::wasReleased(const Button button) const {
-  if (button == Button::Power && CrossPointSettings::hasPowerDoubleClick() &&
-      SETTINGS.doublePwrBtn != CrossPointSettings::IGNORE) {
+  if (button == Button::Power && CrossPointSettings::hasPowerDoubleClick()) {
     return false;  // Classified clicks are dispatched once through homeAction.
   }
   if (button == Button::Confirm && remoteInput.button == RemoteButton::Confirm) return true;

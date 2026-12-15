@@ -8,6 +8,7 @@
 
 class Bitmap;
 class GfxRenderer;
+struct CalendarData;
 struct RecentBook;
 namespace freeink {
 namespace ui {
@@ -169,6 +170,7 @@ struct HomeRenderContext {
   bool& bufferRestored;
   std::function<bool()> storeCoverBuffer;
   int readingProgress;
+  const CalendarData* calendar = nullptr;
 };
 
 // Default theme implementation (Classic Theme)

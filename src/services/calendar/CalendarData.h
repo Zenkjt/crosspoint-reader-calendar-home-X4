@@ -11,6 +11,16 @@ struct CalendarData {
   std::string weekdayText;
   uint8_t lunarDay = 0;
   uint8_t lunarMonth = 0;
+  std::string city;
+  int temperatureC = 0;
+  int feelsLikeC = 0;
+  int minimumC = 0;
+  int maximumC = 0;
+  int humidityPercent = 0;
+  bool weatherValid = false;
+  int countdownDays = 0;
+  std::string countdownLabel;
+  bool countdownValid = false;
   std::string ownerName;
   std::string ownerPhone;
   std::string ownerEmail;

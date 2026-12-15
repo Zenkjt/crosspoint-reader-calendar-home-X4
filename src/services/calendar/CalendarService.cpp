@@ -6,6 +6,7 @@
 #include <Logging.h>
 #include <WiFi.h>
 
+#include <cmath>
 #include <cstring>
 #include <utility>
 
@@ -60,6 +61,11 @@ bool copyBoundedString(JsonVariantConst value, size_t maxLength, std::string& ou
 }  // namespace
 
 CalendarService::CalendarService() = default;
+
+CalendarService& CalendarService::instance() {
+  static CalendarService service;
+  return service;
+}
 
 bool CalendarService::refresh() {
   if (WiFi.status() != WL_CONNECTED) {
@@ -184,6 +190,34 @@ bool CalendarService::parseJson(const std::string& json, CalendarData& out) {
   }
   parsed.lunarDay = static_cast<uint8_t>(lunarDay);
   parsed.lunarMonth = static_cast<uint8_t>(lunarMonth);
+
+  const JsonObjectConst weather = doc["weather"].as<JsonObjectConst>();
+  if (!weather.isNull() && (weather["valid"] | false)) {
+    if (!copyBoundedString(weather["city"], 48, parsed.city)) return false;
+    if (!weather["temperature_c"].is<float>() || !weather["feels_like_c"].is<float>() ||
+        !weather["minimum_c"].is<float>() || !weather["maximum_c"].is<float>() ||
+        !weather["humidity_percent"].is<float>()) return false;
+    parsed.temperatureC = static_cast<int>(std::lround(weather["temperature_c"].as<float>()));
+    parsed.feelsLikeC = static_cast<int>(std::lround(weather["feels_like_c"].as<float>()));
+    parsed.minimumC = static_cast<int>(std::lround(weather["minimum_c"].as<float>()));
+    parsed.maximumC = static_cast<int>(std::lround(weather["maximum_c"].as<float>()));
+    parsed.humidityPercent = static_cast<int>(std::lround(weather["humidity_percent"].as<float>()));
+    if (parsed.temperatureC < -80 || parsed.temperatureC > 80 || parsed.feelsLikeC < -80 ||
+        parsed.feelsLikeC > 80 || parsed.minimumC < -80 || parsed.minimumC > 80 ||
+        parsed.maximumC < -80 || parsed.maximumC > 80 || parsed.humidityPercent < 0 ||
+        parsed.humidityPercent > 100) return false;
+    parsed.weatherValid = true;
+  }
+
+  const JsonObjectConst countdown = doc["countdown"].as<JsonObjectConst>();
+  if (!countdown.isNull() && (countdown["valid"] | false)) {
+    if (!countdown["days"].is<int>() || !copyBoundedString(countdown["label"], 48, parsed.countdownLabel))
+      return false;
+    parsed.countdownDays = countdown["days"].as<int>();
+    if (parsed.countdownDays < 0 || parsed.countdownDays > 36500) return false;
+    parsed.countdownValid = true;
+  }
+
   if (!copyBoundedString(owner["name"], MAX_OWNER_NAME_LENGTH, parsed.ownerName) ||
       !copyBoundedString(owner["phone"], MAX_OWNER_PHONE_LENGTH, parsed.ownerPhone) ||
       !copyBoundedString(owner["email"], MAX_OWNER_EMAIL_LENGTH, parsed.ownerEmail)) {

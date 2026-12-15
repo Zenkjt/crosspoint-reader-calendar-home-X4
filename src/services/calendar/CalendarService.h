@@ -13,6 +13,7 @@ class CalendarService {
       "https://raw.githubusercontent.com/Zenkjt/x4-calendar-tool/main/today.json";
 
   CalendarService();
+  static CalendarService& instance();
 
   // Loads the last valid SD snapshot. On failure, data() remains at safe defaults.
   bool load();
