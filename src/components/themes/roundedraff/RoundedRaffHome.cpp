@@ -668,29 +668,49 @@ void drawOwner(GfxRenderer& r, int x, int y, int width,
 }
 
 void drawDemoCover(GfxRenderer& r, int x, int y, int w, int h) {
-  // Minimal fallback cover: strong title area, simple geometry, quiet footer.
-  r.fillRoundedRect(x, y, w, h, 5, Color::White);
-  r.drawRoundedRect(x, y, w, h, 2, 5, true);
+  // Classic cloth-bound book cover: solid black with restrained corner rules.
+  r.fillRoundedRect(x, y, w, h, 5, Color::Black);
+  r.drawRoundedRect(x, y, w, h, 1, 5, false);
 
-  const int titleH = h * 42 / 100;
-  r.fillRoundedRect(x + 2, y + 2, w - 4, titleH, 3, Color::Black);
-  r.fillRoundedRect(x + 2, y + titleH / 2, w - 4, titleH / 2, 0, Color::Black);
+  constexpr int inset = 10;
+  constexpr int corner = 18;
+  const int left = x + inset;
+  const int right = x + w - inset - 1;
+  const int top = y + inset;
+  const int bottom = y + h - inset - 1;
 
-  const char* title1 = "BOOK";
-  const char* title2 = "COVER";
-  const int title1W = r.getTextWidth(kInfoFont, title1, EpdFontFamily::BOLD);
-  const int title2W = r.getTextWidth(kInfoFont, title2, EpdFontFamily::BOLD);
-  r.drawText(kInfoFont, x + (w - title1W) / 2, y + 34,
-             title1, false, EpdFontFamily::BOLD);
-  r.drawText(kInfoFont, x + (w - title2W) / 2, y + 54,
-             title2, false, EpdFontFamily::BOLD);
+  // Four understated geometric corner ornaments, mirrored on each corner.
+  // Top-left
+  r.drawLine(left, top + corner, left, top, 1, false);
+  r.drawLine(left, top, left + corner, top, 1, false);
+  r.drawLine(left + 5, top + corner, left + 5, top + 5, 1, false);
+  r.drawLine(left + 5, top + 5, left + corner, top + 5, 1, false);
+  // Top-right
+  r.drawLine(right - corner, top, right, top, 1, false);
+  r.drawLine(right, top, right, top + corner, 1, false);
+  r.drawLine(right - corner, top + 5, right - 5, top + 5, 1, false);
+  r.drawLine(right - 5, top + 5, right - 5, top + corner, 1, false);
+  // Bottom-left
+  r.drawLine(left, bottom - corner, left, bottom, 1, false);
+  r.drawLine(left, bottom, left + corner, bottom, 1, false);
+  r.drawLine(left + 5, bottom - corner, left + 5, bottom - 5, 1, false);
+  r.drawLine(left + 5, bottom - 5, left + corner, bottom - 5, 1, false);
+  // Bottom-right
+  r.drawLine(right - corner, bottom, right, bottom, 1, false);
+  r.drawLine(right, bottom - corner, right, bottom, 1, false);
+  r.drawLine(right - corner, bottom - 5, right - 5, bottom - 5, 1, false);
+  r.drawLine(right - 5, bottom - corner, right - 5, bottom - 5, 1, false);
 
-  const int midY = y + titleH + (h - titleH) / 2;
-  r.drawLine(x + 2, y + titleH, x + w / 2, midY, 2, true);
-  r.drawLine(x + w / 2, midY, x + w - 2, y + titleH, 2, true);
-  r.drawLine(x + 2, y + h - 42, x + w - 2, y + h - 42, 1, true);
-  drawCenteredInBox(r, kSmallFont, x + 4, w - 8, y + h - 20,
-                    "TANG THU  •  LIBRARY");
+  const char* title = "SÁCH";
+  const int titleW = r.getTextWidth(kBookFont, title, EpdFontFamily::BOLD);
+  const int titleY = y + h / 2 - 12;
+  r.drawText(kBookFont, x + (w - titleW) / 2, titleY,
+             title, false, EpdFontFamily::BOLD);
+
+  const char* author = "by Tàng Thư";
+  const int authorW = r.getTextWidth(kSmallFont, author, EpdFontFamily::REGULAR);
+  r.drawText(kSmallFont, x + (w - authorW) / 2, titleY + 28,
+             author, false, EpdFontFamily::REGULAR);
 }
 void drawBookInfo(GfxRenderer& r, int infoX, int infoY, int infoW,
                   const char* title, const char* author,
