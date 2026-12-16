@@ -884,7 +884,7 @@ void drawBookCard(GfxRenderer& r, const HomeRenderContext& h) {
 void drawHomeMenu(GfxRenderer& r, const HomeRenderContext& h) {
   // Six compact square buttons occupy the band above hardware hints.
   constexpr int gap = 6;
-  constexpr int top = 688;
+  constexpr int top = 689;
   constexpr int buttonSize = 65;
   constexpr int height = 65;
   const int count = std::max(1, h.menuCount);
