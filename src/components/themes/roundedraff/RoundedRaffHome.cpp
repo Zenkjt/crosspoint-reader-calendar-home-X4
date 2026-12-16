@@ -543,20 +543,20 @@ void drawCalendar(GfxRenderer& r, const HomeRenderContext& h) {
   // Two-line status header, populated from the last validated calendar snapshot.
   const CalendarData* data = h.calendar;
   const std::string weatherLine1 = data && data->weatherValid
-      ? data->city + ", " + std::to_string(data->temperatureC) + "°C (" +
-            std::to_string(data->feelsLikeC) + "°C)"
-      : "HÀ NỘI, --°C (--°C)";
+      ? data->city + " · " + std::to_string(data->humidityPercent) + "%"
+      : "HÀ NỘI · --%";
+  // Compact second line: daily low–high range, with feels-like in parentheses.
   const std::string weatherLine2 = data && data->weatherValid
-      ? std::to_string(data->minimumC) + "–" + std::to_string(data->maximumC) + "°C · " +
-            std::to_string(data->humidityPercent) + "%"
-      : "--–--°C · --%";
+      ? std::to_string(data->minimumC) + "°–" + std::to_string(data->maximumC) + "° (" +
+            std::to_string(data->feelsLikeC) + "°)"
+      : "--°–--° (--°)";
   const std::string countdownLine1 = data && data->countdownValid
       ? std::to_string(data->countdownDays) + " ngày" : "-- ngày";
   const std::string countdownLine2 = data && data->countdownValid
       ? data->countdownLabel : "đến Tết Âm lịch";
 
   const int statusHalfWidth = w / 2 - 18;
-  constexpr int weatherIconSize = 40;
+  constexpr int weatherIconSize = 34;
   constexpr int weatherTextGap = 6;
   const int weatherTextX = x + 12 + weatherIconSize + weatherTextGap;
   const int weatherTextWidth = w / 2 - 18 - weatherIconSize - weatherTextGap;
@@ -566,23 +566,23 @@ void drawCalendar(GfxRenderer& r, const HomeRenderContext& h) {
       r.truncatedText(kSmallFont, weatherLine2.c_str(), weatherTextWidth, EpdFontFamily::REGULAR);
   if (data && data->weatherValid) {
     if (const uint8_t* weatherIcon = weatherBitmapForCode(data->weatherCode)) {
-      r.drawIcon(weatherIcon, x + 12, y + 10, weatherIconSize);
+      r.drawIcon(weatherIcon, x + 12, y + 8, weatherIconSize);
     }
   }
   const std::string safeCountdown1 =
       r.truncatedText(kSmallFont, countdownLine1.c_str(), statusHalfWidth, EpdFontFamily::BOLD);
   const std::string safeCountdown2 =
       r.truncatedText(kSmallFont, countdownLine2.c_str(), statusHalfWidth, EpdFontFamily::BOLD);
-  r.drawText(kSmallFont, weatherTextX, y + 25, safeWeather1.c_str(), true, EpdFontFamily::BOLD);
-  r.drawText(kSmallFont, weatherTextX, y + 50, safeWeather2.c_str(), true, EpdFontFamily::REGULAR);
+  r.drawText(kSmallFont, weatherTextX, y + 20, safeWeather1.c_str(), true, EpdFontFamily::BOLD);
+  r.drawText(kSmallFont, weatherTextX, y + 44, safeWeather2.c_str(), true, EpdFontFamily::REGULAR);
 
   const int countdownWidth1 =
       r.getTextWidth(kSmallFont, safeCountdown1.c_str(), EpdFontFamily::BOLD);
   const int countdownWidth2 =
       r.getTextWidth(kSmallFont, safeCountdown2.c_str(), EpdFontFamily::BOLD);
-  r.drawText(kSmallFont, x + w - 12 - countdownWidth1, y + 25, safeCountdown1.c_str(), true,
+  r.drawText(kSmallFont, x + w - 12 - countdownWidth1, y + 20, safeCountdown1.c_str(), true,
              EpdFontFamily::BOLD);
-  r.drawText(kSmallFont, x + w - 12 - countdownWidth2, y + 50, safeCountdown2.c_str(), true,
+  r.drawText(kSmallFont, x + w - 12 - countdownWidth2, y + 44, safeCountdown2.c_str(), true,
              EpdFontFamily::BOLD);
 
   const std::string monthText = data && data->valid
