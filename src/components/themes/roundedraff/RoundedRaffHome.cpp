@@ -573,16 +573,16 @@ void drawCalendar(GfxRenderer& r, const HomeRenderContext& h) {
       r.truncatedText(kSmallFont, countdownLine1.c_str(), statusHalfWidth, EpdFontFamily::BOLD);
   const std::string safeCountdown2 =
       r.truncatedText(kSmallFont, countdownLine2.c_str(), statusHalfWidth, EpdFontFamily::BOLD);
-  r.drawText(kSmallFont, weatherTextX, y + 20, safeWeather1.c_str(), true, EpdFontFamily::BOLD);
-  r.drawText(kSmallFont, weatherTextX, y + 44, safeWeather2.c_str(), true, EpdFontFamily::REGULAR);
+  r.drawText(kSmallFont, weatherTextX, y + 12, safeWeather1.c_str(), true, EpdFontFamily::BOLD);
+  r.drawText(kSmallFont, weatherTextX, y + 36, safeWeather2.c_str(), true, EpdFontFamily::REGULAR);
 
   const int countdownWidth1 =
       r.getTextWidth(kSmallFont, safeCountdown1.c_str(), EpdFontFamily::BOLD);
   const int countdownWidth2 =
       r.getTextWidth(kSmallFont, safeCountdown2.c_str(), EpdFontFamily::BOLD);
-  r.drawText(kSmallFont, x + w - 12 - countdownWidth1, y + 20, safeCountdown1.c_str(), true,
+  r.drawText(kSmallFont, x + w - 12 - countdownWidth1, y + 12, safeCountdown1.c_str(), true,
              EpdFontFamily::BOLD);
-  r.drawText(kSmallFont, x + w - 12 - countdownWidth2, y + 44, safeCountdown2.c_str(), true,
+  r.drawText(kSmallFont, x + w - 12 - countdownWidth2, y + 36, safeCountdown2.c_str(), true,
              EpdFontFamily::BOLD);
 
   const std::string monthText = data && data->valid
