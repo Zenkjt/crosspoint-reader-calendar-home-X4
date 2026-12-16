@@ -94,8 +94,11 @@ bool CalendarService::refresh() {
         const auto& credential = *lastCredential;
         ownsWifiSession = true;
         WiFi.persistent(false);
-        WiFi.disconnect(false);
+        const bool wifiWasInitialized = WiFi.getMode() != WIFI_MODE_NULL;
         WiFi.mode(WIFI_STA);
+        // Do not call esp_wifi_disconnect() before the Wi-Fi driver has been
+        // initialized. The first calendar refresh after boot can start here.
+        if (wifiWasInitialized) WiFi.disconnect(false);
         WiFi.begin(credential.ssid.c_str(), credential.password.c_str());
         LOG_DBG(MODULE, "Trying saved WiFi: %s", credential.ssid.c_str());
 
@@ -120,8 +123,11 @@ bool CalendarService::refresh() {
 
         ownsWifiSession = true;
         WiFi.persistent(false);
-        WiFi.disconnect(false);
+        const bool wifiWasInitialized = WiFi.getMode() != WIFI_MODE_NULL;
         WiFi.mode(WIFI_STA);
+        // Do not call esp_wifi_disconnect() before the Wi-Fi driver has been
+        // initialized. The first calendar refresh after boot can start here.
+        if (wifiWasInitialized) WiFi.disconnect(false);
         WiFi.begin(credential->ssid.c_str(), credential->password.c_str());
         LOG_DBG(MODULE, "Trying saved WiFi: %s", credential->ssid.c_str());
 
